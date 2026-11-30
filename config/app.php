@@ -55,6 +55,15 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     /*
+    | Swagger UI and the OpenAPI documents. Available in local and testing environments;
+    | hidden everywhere else unless API_DOCS_ENABLED is explicitly true.
+    */
+    'api_docs_enabled' => filter_var(
+        env('API_DOCS_ENABLED', in_array(env('APP_ENV', 'production'), ['local', 'testing'], true)),
+        FILTER_VALIDATE_BOOLEAN,
+    ),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------

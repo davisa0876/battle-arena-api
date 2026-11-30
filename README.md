@@ -194,7 +194,7 @@ docker compose exec api php artisan creatures:import
 - Compose environment values (disks, Redis, mail, realtime driver) take precedence over `.env`.
 - Realtime hints: `PVP_REALTIME_DRIVER=lambda` async-invokes the realtime function (`app/Infrastructure/Realtime/LambdaRealtimeNotifier.php`); the default `redis` driver publishes to Redis Pub/Sub. Delivery stays best-effort.
 - Queues run synchronously (`QUEUE_CONNECTION=sync`). Run catalog imports with `--sync` when using `--all`.
-- `bref/bref` and `bref/laravel-bridge` are currently added during the image build. Add them to `composer.json` before a real AWS deployment.
+- Bref is locked in `composer.json`. Deployment definition (AWS SAM, not yet deployed): [`docs/AWS_SERVERLESS.md`](docs/AWS_SERVERLESS.md).
 - Nothing has been deployed to AWS; see `../battle-arena-infra/docs/AWS_MIGRATION_CHECKPOINT.md`.
 
 ## Testing

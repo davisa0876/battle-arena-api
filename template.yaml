@@ -1,0 +1,263 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Battle Arena API - Laravel on AWS Lambda (Bref v3) behind an API Gateway HTTP API.
+
+# Procedure, IAM summary and limitations: docs/AWS_SERVERLESS.md
+# Deployment region: us-east-1 (see samconfig.toml). Build the package first: scripts/build-lambda.sh
+#
+# No secret value appears here. Functions receive "bref-ssm:<parameter name>" references,
+# which Bref resolves at cold start from SSM Parameter Store (SecureString).
+#
+# No schedule is defined on purpose: PvP and turn timeouts are disabled.
+
+Parameters:
+  BrefPhpLayerArn:
+    Type: String
+    # Must match vendor/bref/bref/layers.json (asserted by tests/Unit/Config/SamTemplateTest.php).
+    Default: arn:aws:lambda:us-east-1:873528684822:layer:php-84:26
+  GdLayerArn:
+    Type: String
+    Description: GD extension layer (bref/extra-php-extensions 3.x), required for avatar processing.
+    Default: arn:aws:lambda:us-east-1:403367587399:layer:gd-php-84:8
+
+  AppKeyParameterName:
+    Type: String
+    AllowedPattern: '^/[A-Za-z0-9_./-]+$'
+    Description: SSM SecureString holding APP_KEY.
+  DatabaseAppUrlParameterName:
+    Type: String
+    AllowedPattern: '^/[A-Za-z0-9_./-]+$'
+    Description: SSM SecureString holding the pooled application database URL.
+  DatabaseMigratorUrlParameterName:
+    Type: String
+    AllowedPattern: '^/[A-Za-z0-9_./-]+$'
+    Description: SSM SecureString holding the direct migrator database URL. Used by the migration function only.
+  RedisApiUrlParameterName:
+    Type: String
+    AllowedPattern: '^/[A-Za-z0-9_./-]+$'
+    Description: SSM SecureString holding the API Redis URL (rediss://).
+
+  AssetsBucketName:
+    Type: String
+    Description: Existing private S3 bucket for player assets.
+  RealtimeFunctionName:
+    Type: String
+    Description: Name of the realtime Lambda function that receives hint invocations.
+  AppUrl:
+    Type: String
+    AllowedPattern: '^https://.+'
+    Description: Public https base URL of the API.
+  FrontendOrigins:
+    Type: String
+    AllowedPattern: '^https://.+'
+    Description: Comma-separated web origins allowed by CORS (the first one is used in e-mail links).
+  PublicWebSocketUrl:
+    Type: String
+    AllowedPattern: '^wss://.+'
+    Description: WebSocket URL returned to clients with realtime tickets.
+
+Globals:
+  Function:
+    Runtime: provided.al2023
+    Architectures: [x86_64]
+    CodeUri: .aws-build/app
+    MemorySize: 1024
+    Environment:
+      Variables:
+        APP_ENV: production
+        APP_DEBUG: 'false'
+        LOG_CHANNEL: stderr
+        LOG_LEVEL: info
+        DB_CONNECTION: pgsql
+        QUEUE_CONNECTION: sync
+        GAME_FEATURE_PVP: 'false'
+        PVP_TURN_TIMEOUT_ENABLED: 'false'
+        API_DOCS_ENABLED: 'false'
+        TELESCOPE_ENABLED: 'false'
+
+Resources:
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      # CORS is answered by Laravel (config/cors.php); configuring it here would override it.
+      # Access logs stay off. Throttling bounds cost and abuse.
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-api
+      RetentionInDays: 7
+  ConsoleLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-console
+      RetentionInDays: 7
+  MigrateLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-migrate
+      RetentionInDays: 7
+
+  # One explicit role per function: no managed policy, no wildcard resource.
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: api
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ApiLogGroup.Arn
+              - Effect: Allow
+                Action: ssm:GetParameters
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${AppKeyParameterName}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${DatabaseAppUrlParameterName}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${RedisApiUrlParameterName}
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub arn:${AWS::Partition}:s3:::${AssetsBucketName}/profiles/*
+              # Lets S3 answer "not found" (instead of "access denied") for a missing avatar.
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !Sub arn:${AWS::Partition}:s3:::${AssetsBucketName}
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub arn:${AWS::Partition}:lambda:${AWS::Region}:${AWS::AccountId}:function:${RealtimeFunctionName}
+
+  ConsoleRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: console
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt ConsoleLogGroup.Arn
+              - Effect: Allow
+                Action: ssm:GetParameters
+                Resource:
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${AppKeyParameterName}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${DatabaseAppUrlParameterName}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${RedisApiUrlParameterName}
+
+  # The only identity allowed to read the migrator credentials, and it can read nothing else.
+  MigrateRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: migrate
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt MigrateLogGroup.Arn
+              - Effect: Allow
+                Action: ssm:GetParameters
+                Resource: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${DatabaseMigratorUrlParameterName}
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-api
+      Description: Laravel HTTP API (Bref PHP-FPM runtime)
+      Handler: public/index.php
+      # API Gateway HTTP APIs stop waiting after 30 seconds.
+      Timeout: 28
+      Role: !GetAtt ApiRole.Arn
+      Layers: [!Ref BrefPhpLayerArn, !Ref GdLayerArn]
+      LoggingConfig:
+        LogGroup: !Ref ApiLogGroup
+      Environment:
+        Variables:
+          BREF_RUNTIME: fpm
+          BREF_BINARY_RESPONSES: '1'
+          APP_URL: !Ref AppUrl
+          FRONTEND_URL: !Ref FrontendOrigins
+          CORS_MAX_AGE: '7200'
+          PUBLIC_WS_URL: !Ref PublicWebSocketUrl
+          PVP_REALTIME_LAMBDA_FUNCTION: !Ref RealtimeFunctionName
+          AWS_BUCKET: !Ref AssetsBucketName
+          APP_KEY: !Sub bref-ssm:${AppKeyParameterName}
+          DB_URL: !Sub bref-ssm:${DatabaseAppUrlParameterName}
+          REDIS_URL: !Sub bref-ssm:${RedisApiUrlParameterName}
+      Events:
+        Http:
+          Type: HttpApi
+          Properties:
+            # No path or method: the $default catch-all route.
+            ApiId: !Ref HttpApi
+
+  ConsoleFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-console
+      Description: Artisan commands, invoked manually (no schedule)
+      Handler: artisan
+      Timeout: 300
+      Role: !GetAtt ConsoleRole.Arn
+      Layers: [!Ref BrefPhpLayerArn, !Ref GdLayerArn]
+      LoggingConfig:
+        LogGroup: !Ref ConsoleLogGroup
+      Environment:
+        Variables:
+          BREF_RUNTIME: console
+          APP_URL: !Ref AppUrl
+          APP_KEY: !Sub bref-ssm:${AppKeyParameterName}
+          DB_URL: !Sub bref-ssm:${DatabaseAppUrlParameterName}
+          REDIS_URL: !Sub bref-ssm:${RedisApiUrlParameterName}
+
+  MigrateFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-migrate
+      Description: Database migrations with the migrator credentials, invoked manually
+      Handler: artisan
+      Timeout: 300
+      Role: !GetAtt MigrateRole.Arn
+      Layers: [!Ref BrefPhpLayerArn, !Ref GdLayerArn]
+      LoggingConfig:
+        LogGroup: !Ref MigrateLogGroup
+      Environment:
+        Variables:
+          BREF_RUNTIME: console
+          DB_URL: !Sub bref-ssm:${DatabaseMigratorUrlParameterName}
+          # Migrations need the database only.
+          CACHE_STORE: array
+          SESSION_DRIVER: array
+
+Outputs:
+  HttpApiUrl:
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}
+  ApiFunctionName:
+    Value: !Ref ApiFunction
+  ConsoleFunctionName:
+    Value: !Ref ConsoleFunction
+  MigrateFunctionName:
+    Value: !Ref MigrateFunction
