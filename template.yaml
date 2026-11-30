@@ -36,6 +36,10 @@ Parameters:
     Type: String
     AllowedPattern: '^/[A-Za-z0-9_./-]+$'
     Description: SSM SecureString holding the API Redis URL (rediss://).
+  ResendApiKeyParameterName:
+    Type: String
+    AllowedPattern: '^/[A-Za-z0-9_./-]+$'
+    Description: SSM SecureString holding the Resend API key for transactional mail.
 
   AssetsBucketName:
     Type: String
@@ -55,6 +59,10 @@ Parameters:
     Type: String
     AllowedPattern: '^wss://.+'
     Description: WebSocket URL returned to clients with realtime tickets.
+  MailFromAddress:
+    Type: String
+    AllowedPattern: '^[^\s@]+@[^\s@]+\.[^\s@]+$'
+    Description: Verified Resend From address (not a secret).
 
 Globals:
   Function:
@@ -69,7 +77,18 @@ Globals:
         LOG_CHANNEL: stderr
         LOG_LEVEL: info
         DB_CONNECTION: pgsql
+        DB_SSLMODE: require
         QUEUE_CONNECTION: sync
+        REDIS_CLIENT: predis
+        REDIS_DB: '0'
+        REDIS_CACHE_DB: '0'
+        REDIS_PREFIX: 'battle-arena:laravel:'
+        CACHE_PREFIX: 'cache:'
+        CACHE_STORE: redis
+        SESSION_DRIVER: redis
+        PVP_REALTIME_DRIVER: lambda
+        PROFILES_DISK: profiles
+        MAIL_MAILER: resend
         GAME_FEATURE_PVP: 'false'
         PVP_TURN_TIMEOUT_ENABLED: 'false'
         API_DOCS_ENABLED: 'false'
@@ -125,6 +144,7 @@ Resources:
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${AppKeyParameterName}
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${DatabaseAppUrlParameterName}
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${RedisApiUrlParameterName}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ResendApiKeyParameterName}
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
                 Resource: !Sub arn:${AWS::Partition}:s3:::${AssetsBucketName}/profiles/*
@@ -159,6 +179,7 @@ Resources:
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${AppKeyParameterName}
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${DatabaseAppUrlParameterName}
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${RedisApiUrlParameterName}
+                  - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ResendApiKeyParameterName}
 
   # The only identity allowed to read the migrator credentials, and it can read nothing else.
   MigrateRole:
@@ -204,9 +225,13 @@ Resources:
           PUBLIC_WS_URL: !Ref PublicWebSocketUrl
           PVP_REALTIME_LAMBDA_FUNCTION: !Ref RealtimeFunctionName
           AWS_BUCKET: !Ref AssetsBucketName
+          # No AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_ENDPOINT: use the execution role.
+          DB_OMIT_SEARCH_PATH: 'true'
+          MAIL_FROM_ADDRESS: !Ref MailFromAddress
           APP_KEY: !Sub bref-ssm:${AppKeyParameterName}
           DB_URL: !Sub bref-ssm:${DatabaseAppUrlParameterName}
           REDIS_URL: !Sub bref-ssm:${RedisApiUrlParameterName}
+          RESEND_API_KEY: !Sub bref-ssm:${ResendApiKeyParameterName}
       Events:
         Http:
           Type: HttpApi
@@ -229,9 +254,12 @@ Resources:
         Variables:
           BREF_RUNTIME: console
           APP_URL: !Ref AppUrl
+          DB_OMIT_SEARCH_PATH: 'true'
+          MAIL_FROM_ADDRESS: !Ref MailFromAddress
           APP_KEY: !Sub bref-ssm:${AppKeyParameterName}
           DB_URL: !Sub bref-ssm:${DatabaseAppUrlParameterName}
           REDIS_URL: !Sub bref-ssm:${RedisApiUrlParameterName}
+          RESEND_API_KEY: !Sub bref-ssm:${ResendApiKeyParameterName}
 
   MigrateFunction:
     Type: AWS::Serverless::Function
@@ -248,9 +276,15 @@ Resources:
         Variables:
           BREF_RUNTIME: console
           DB_URL: !Sub bref-ssm:${DatabaseMigratorUrlParameterName}
-          # Migrations need the database only.
+          # Direct Neon connection: keep search_path. No Redis/mail/S3 secrets.
+          DB_OMIT_SEARCH_PATH: 'false'
+          DB_SSLMODE: require
+          # Override Globals so the migration runtime never needs Redis or Resend.
           CACHE_STORE: array
           SESSION_DRIVER: array
+          MAIL_MAILER: log
+          PROFILES_DISK: profiles_local
+          PVP_REALTIME_DRIVER: lambda
 
 Outputs:
   HttpApiUrl:

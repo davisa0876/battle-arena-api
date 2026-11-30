@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Application\Config\ProductionRuntimeGuard;
 use App\Application\Creatures\Contracts\CreatureCatalogProvider;
 use App\Domain\OwnedCreatures\Models\OwnedCreature;
 use App\Infrastructure\External\PokeApi\PokeApiClient;
@@ -46,6 +47,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->app->make(ProductionRuntimeGuard::class)->assertSafe();
+
         Gate::policy(OwnedCreature::class, OwnedCreaturePolicy::class);
 
         $this->configureRateLimiting();

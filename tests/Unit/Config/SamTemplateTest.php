@@ -39,7 +39,7 @@ class SamTemplateTest extends TestCase
             .$this->flatten($this->template['Resources']['MigrateRole']);
         $this->assertStringContainsString('DatabaseMigratorUrlParameterName', $migrate);
 
-        foreach (['DatabaseAppUrl', 'RedisApiUrl', 'AppKeyParameterName', 's3:', 'lambda:InvokeFunction'] as $other) {
+        foreach (['DatabaseAppUrl', 'RedisApiUrl', 'AppKeyParameterName', 'ResendApiKey', 's3:', 'lambda:InvokeFunction'] as $other) {
             $this->assertStringNotContainsString($other, $migrate);
         }
     }
@@ -47,7 +47,7 @@ class SamTemplateTest extends TestCase
     public function test_secrets_are_runtime_references_only(): void
     {
         foreach (array_keys($this->functions()) as $name) {
-            foreach (['APP_KEY', 'DB_URL', 'REDIS_URL'] as $key) {
+            foreach (['APP_KEY', 'DB_URL', 'REDIS_URL', 'RESEND_API_KEY'] as $key) {
                 if (isset($this->env($name)[$key])) {
                     $this->assertStringContainsString('bref-ssm:${', $this->flatten($this->env($name)[$key]), "$name $key");
                 }
@@ -69,6 +69,30 @@ class SamTemplateTest extends TestCase
         $this->assertSame('false', $env['GAME_FEATURE_PVP']);
         $this->assertSame('false', $env['PVP_TURN_TIMEOUT_ENABLED']);
         $this->assertSame('false', $env['API_DOCS_ENABLED']);
+        $this->assertSame('predis', $env['REDIS_CLIENT']);
+        $this->assertSame('0', $env['REDIS_DB']);
+        $this->assertSame('0', $env['REDIS_CACHE_DB']);
+        $this->assertSame('battle-arena:laravel:', $env['REDIS_PREFIX']);
+        $this->assertSame('cache:', $env['CACHE_PREFIX']);
+        $this->assertSame('redis', $env['CACHE_STORE']);
+        $this->assertSame('redis', $env['SESSION_DRIVER']);
+        $this->assertSame('sync', $env['QUEUE_CONNECTION']);
+        $this->assertSame('lambda', $env['PVP_REALTIME_DRIVER']);
+        $this->assertSame('profiles', $env['PROFILES_DISK']);
+        $this->assertSame('resend', $env['MAIL_MAILER']);
+        $this->assertSame('require', $env['DB_SSLMODE']);
+
+        $api = $this->env('ApiFunction');
+        $this->assertSame('true', $api['DB_OMIT_SEARCH_PATH']);
+        $this->assertArrayNotHasKey('AWS_ACCESS_KEY_ID', $api);
+        $this->assertArrayNotHasKey('AWS_SECRET_ACCESS_KEY', $api);
+        $this->assertArrayNotHasKey('AWS_ENDPOINT', $api);
+
+        $migrate = $this->env('MigrateFunction');
+        $this->assertSame('array', $migrate['CACHE_STORE']);
+        $this->assertSame('array', $migrate['SESSION_DRIVER']);
+        $this->assertArrayNotHasKey('REDIS_URL', $migrate);
+        $this->assertArrayNotHasKey('RESEND_API_KEY', $migrate);
 
         $events = [];
         foreach ($this->functions() as $function) {

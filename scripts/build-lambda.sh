@@ -23,10 +23,15 @@ cd "$OUT"
   --optimize-autoloader --classmap-authoritative
 
 # Package discovery and the route/event caches are baked in: the package is read-only on Lambda.
-# Configuration is NOT cached, because secrets are only resolved at runtime.
-env APP_ENV=production APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" php artisan package:discover
-env APP_ENV=production APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" php artisan route:cache
-env APP_ENV=production APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" php artisan event:cache
+# Configuration is NEVER cached: secrets are bref-ssm references resolved only at cold start.
+# A cached config.php would freeze unresolved placeholders or bake secret values into the zip.
+build_env() {
+  env APP_ENV=production PRODUCTION_RUNTIME_GUARD=false APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" "$@"
+}
+build_env php artisan package:discover
+build_env php artisan route:cache
+build_env php artisan event:cache
+rm -f bootstrap/cache/config.php
 
 # Pure bash (minimal build images have no `find`): fail if a forbidden file slipped in.
 # vendor/ is skipped: it comes from Composer, and walking it is very slow.
@@ -35,8 +40,8 @@ for entry in *; do
   [ "$entry" = vendor ] && continue
   for file in "$entry" "$entry"/**; do
     case "${file##*/}" in
-      .env* | *.sqlite)
-        echo "Refusing to package local environment or database files: $file" >&2
+      .env* | *.sqlite | config.php)
+        echo "Refusing to package local environment, database, or cached config files: $file" >&2
         exit 1
         ;;
     esac
