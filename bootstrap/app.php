@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\UseLambdaSourceIp;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
@@ -25,6 +26,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('pvp:adjudicate-action-deadlines')->everyMinute()->withoutOverlapping();
     })
     ->withMiddleware(function (Middleware $middleware): void {
+        // Must run before TrustProxies and the rate limiters.
+        $middleware->prepend(UseLambdaSourceIp::class);
+
         $middleware->statefulApi();
 
         // This is a JSON API: there is no web login page to redirect guests to.

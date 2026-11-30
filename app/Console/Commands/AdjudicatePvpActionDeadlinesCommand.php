@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Application\Pvp\PvpActionDeadlineService;
+use App\Application\Pvp\PvpFeatureGate;
 use Illuminate\Console\Command;
 
 final class AdjudicatePvpActionDeadlinesCommand extends Command
@@ -13,6 +14,12 @@ final class AdjudicatePvpActionDeadlinesCommand extends Command
 
     public function handle(PvpActionDeadlineService $deadlines): int
     {
+        if (! PvpFeatureGate::enabled()) {
+            $this->info('PvP is disabled (game.features.pvp=false); nothing to adjudicate.');
+
+            return self::SUCCESS;
+        }
+
         if (! $deadlines->adjudicationEnabled()) {
             $this->info('PvP turn timeout adjudication is disabled (PVP_TURN_TIMEOUT_ENABLED=false).');
 

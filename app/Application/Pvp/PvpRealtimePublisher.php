@@ -24,6 +24,11 @@ final class PvpRealtimePublisher
      */
     public function publish(string $type, array $payload, ?int $targetUserId = null, ?string $targetRoomId = null): void
     {
+        // Every publisher caller is PvP: no hint leaves the API while PvP is disabled.
+        if (! PvpFeatureGate::enabled()) {
+            return;
+        }
+
         $envelope = [
             'v' => 1,
             'type' => $type,

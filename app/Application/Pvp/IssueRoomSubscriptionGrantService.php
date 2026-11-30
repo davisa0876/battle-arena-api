@@ -23,6 +23,8 @@ final class IssueRoomSubscriptionGrantService
      */
     public function issue(User $user, string $roomId): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         $room = PvpRoom::query()->find($roomId);
         if ($room === null || ! $room->isOpen()) {
             throw PvpLobbyException::notFound();

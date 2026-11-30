@@ -45,6 +45,8 @@ final class PvpCombatService
      */
     public function selectCreature(User $user, string $roomId, int $ownedCreatureId, int $expectedRoomVersion, ?string $idempotencyKey): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         return DB::transaction(function () use ($user, $roomId, $ownedCreatureId, $expectedRoomVersion): array {
             $room = PvpRoom::query()->whereKey($roomId)->lockForUpdate()->first();
             if ($room === null || ! $room->isOpen()) {
@@ -108,6 +110,8 @@ final class PvpCombatService
      */
     public function ready(User $user, string $roomId, int $expectedRoomVersion, ?string $idempotencyKey): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         $result = DB::transaction(function () use ($user, $roomId, $expectedRoomVersion): array {
             $room = PvpRoom::query()->whereKey($roomId)->lockForUpdate()->first();
             if ($room === null || ! $room->isOpen()) {
@@ -279,6 +283,8 @@ final class PvpCombatService
      */
     public function getBattle(User $user, string $battleId): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         $battle = PvpBattle::query()->with(['combatants.moves'])->whereKey($battleId)->first();
         if ($battle === null || ! $battle->isParticipant((int) $user->id)) {
             throw PvpLobbyException::notFound();
@@ -292,6 +298,8 @@ final class PvpCombatService
      */
     public function listEvents(User $user, string $battleId, int $afterSequence = 0): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         $battle = PvpBattle::query()->whereKey($battleId)->first();
         if ($battle === null || ! $battle->isParticipant((int) $user->id)) {
             throw PvpLobbyException::notFound();
@@ -328,6 +336,8 @@ final class PvpCombatService
         int $expectedVersion,
         string $idempotencyKey,
     ): array {
+        PvpFeatureGate::ensureEnabled();
+
         $modes = (int) $basicStrike + (int) $recover + ($moveId !== null ? 1 : 0);
         if ($modes !== 1) {
             throw new PvpLobbyException('PVP_INVALID_ATTACK', 'Provide exactly one of move_id, basic_strike, or recover.', 422);
@@ -417,6 +427,8 @@ final class PvpCombatService
      */
     public function defend(User $user, string $battleId, string $defense, int $expectedVersion, string $idempotencyKey): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         $defenseType = DefenseType::tryFrom($defense)
             ?? throw new PvpLobbyException('PVP_INVALID_DEFENSE', 'Invalid defense.', 422);
 
@@ -499,6 +511,8 @@ final class PvpCombatService
      */
     public function forfeit(User $user, string $battleId, int $expectedVersion, string $idempotencyKey): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         if (! (bool) config('pvp.forfeit_enabled', true)) {
             throw new PvpLobbyException('PVP_FORFEIT_DISABLED', __('api.pvp.forfeit_disabled'), 422);
         }

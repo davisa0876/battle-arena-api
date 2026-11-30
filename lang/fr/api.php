@@ -30,6 +30,7 @@ return [
         'ticket_unavailable' => 'Les tickets temps reel sont temporairement indisponibles. Veuillez reessayer.',
     ],
     'pvp' => [
+        'disabled' => 'Le JcJ n’est pas disponible pour le moment.',
         'not_found' => 'Salon prive introuvable.',
         'forbidden' => 'Vous n\'etes pas autorise a effectuer cette action.',
         'self_invite' => 'Vous ne pouvez pas vous inviter vous-meme.',

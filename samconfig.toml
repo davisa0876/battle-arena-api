@@ -1,0 +1,8 @@
+# Non-secret SAM defaults only. Parameter values are supplied at deploy time (see docs/AWS_SERVERLESS.md).
+version = 0.1
+
+[default.global.parameters]
+region = "us-east-1"
+
+[default.validate.parameters]
+lint = true

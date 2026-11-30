@@ -16,6 +16,11 @@ final class PvpLobbyException extends RuntimeException
         parent::__construct($message);
     }
 
+    public static function disabled(): self
+    {
+        return new self('PVP_DISABLED', __('api.pvp.disabled'), 403);
+    }
+
     public static function notFound(): self
     {
         return new self('PVP_NOT_FOUND', __('api.pvp.not_found'), 404);

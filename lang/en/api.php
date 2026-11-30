@@ -30,6 +30,7 @@ return [
         'ticket_unavailable' => 'Realtime tickets are temporarily unavailable. Please try again.',
     ],
     'pvp' => [
+        'disabled' => 'PvP is not available at the moment.',
         'not_found' => 'Private lobby not found.',
         'forbidden' => 'You are not allowed to perform this action.',
         'self_invite' => 'You cannot invite yourself.',

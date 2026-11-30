@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureApiDocsEnabled;
 use App\Services\SwaggerDocsService;
 use Illuminate\Support\Facades\Route;
 
@@ -12,4 +13,4 @@ Route::get('/swagger.json', function (SwaggerDocsService $service) {
         ],
         infoDescription: 'Battle Arena HTTP contract. Fragment source: resources/docs/swagger (Horus-style).',
     ));
-})->name('api.swagger.json');
+})->middleware(EnsureApiDocsEnabled::class)->name('api.swagger.json');

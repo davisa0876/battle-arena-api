@@ -197,7 +197,8 @@ return [
         'starter_selection' => true,
         'creature_selection' => true,
         'pve' => true,
-        'pvp' => false,
+        // Master server-side PvP switch. Off unless GAME_FEATURE_PVP is explicitly true.
+        'pvp' => filter_var(env('GAME_FEATURE_PVP', false), FILTER_VALIDATE_BOOLEAN),
         'evolution_execution' => false,
         'multiplayer' => false,
         'rankings' => false,

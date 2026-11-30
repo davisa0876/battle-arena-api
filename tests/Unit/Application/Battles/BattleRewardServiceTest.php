@@ -7,10 +7,12 @@ use App\Domain\Battle\BattleRewardPolicy;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
+use Tests\Support\EnablesPvp;
 use Tests\TestCase;
 
 class BattleRewardServiceTest extends TestCase
 {
+    use EnablesPvp;
     use RefreshDatabase;
 
     private BattleRewardService $service;

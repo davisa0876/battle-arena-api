@@ -194,7 +194,7 @@ docker compose exec api php artisan creatures:import
 - Compose environment values (disks, Redis, mail, realtime driver) take precedence over `.env`.
 - Realtime hints: `PVP_REALTIME_DRIVER=lambda` async-invokes the realtime function (`app/Infrastructure/Realtime/LambdaRealtimeNotifier.php`); the default `redis` driver publishes to Redis Pub/Sub. Delivery stays best-effort.
 - Queues run synchronously (`QUEUE_CONNECTION=sync`). Run catalog imports with `--sync` when using `--all`.
-- `bref/bref` and `bref/laravel-bridge` are currently added during the image build. Add them to `composer.json` before a real AWS deployment.
+- Bref is locked in `composer.json`. Deployment definition (AWS SAM, not yet deployed): [`docs/AWS_SERVERLESS.md`](docs/AWS_SERVERLESS.md).
 - Nothing has been deployed to AWS; see `../battle-arena-infra/docs/AWS_MIGRATION_CHECKPOINT.md`.
 
 ## Testing
@@ -325,6 +325,10 @@ docker compose exec api php artisan trainer:award-xp misty 250 --source=dev --ke
 ```
 
 XP needed to advance from `level` to `level + 1` is `ceil(100 * 1.5 ^ (level - 1))` (100, 150, 225, 338, ...). Starters are limited to the stage-1 slugs in `config/game.php` and must be base forms in the catalog.
+
+## PvP master switch
+
+`GAME_FEATURE_PVP` (`game.features.pvp`) controls all PvP routes, services, scheduler adjudication and realtime hints. It is **off by default** (production); the local Compose environment turns it on. When off, PvP endpoints return `403` with code `PVP_DISABLED`. `PVP_PUBLIC_ENABLED` and `PVP_PREVIEW_ENABLED` never open it.
 
 ## Phase 5B.1 — Private PvP lobbies
 

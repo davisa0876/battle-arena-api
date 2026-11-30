@@ -33,6 +33,8 @@ final class PvpOnlineOpponentsService
      */
     public function listFor(User $viewer): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         $onlineIds = $this->readOnlineUserIds();
         if ($onlineIds === []) {
             return [];

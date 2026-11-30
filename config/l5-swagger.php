@@ -72,10 +72,10 @@ return [
              *   'api' => ['auth:sanctum'],
              */
             'middleware' => [
-                'api' => [],
-                'asset' => [],
-                'docs' => [],
-                'oauth2_callback' => [],
+                'api' => [\App\Http\Middleware\EnsureApiDocsEnabled::class],
+                'asset' => [\App\Http\Middleware\EnsureApiDocsEnabled::class],
+                'docs' => [\App\Http\Middleware\EnsureApiDocsEnabled::class],
+                'oauth2_callback' => [\App\Http\Middleware\EnsureApiDocsEnabled::class],
             ],
 
             /*

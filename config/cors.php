@@ -10,6 +10,7 @@ return [
     'allowed_origins_patterns' => [],
     'allowed_headers' => ['*'],
     'exposed_headers' => [],
-    'max_age' => 0,
+    // Seconds a browser may cache a preflight. 0 locally; production sets it to avoid extra invocations.
+    'max_age' => (int) env('CORS_MAX_AGE', 0),
     'supports_credentials' => true,
 ];

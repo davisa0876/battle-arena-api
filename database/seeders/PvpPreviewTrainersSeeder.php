@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Application\Battles\CompletePveBattleService;
 use App\Application\Battles\SeedCombatDataService;
+use App\Application\Pvp\PvpFeatureGate;
 use App\Domain\Battle\BattleRewardPolicy;
 use App\Domain\Battle\Models\PveBattle;
 use App\Domain\Creatures\Models\Creature;
@@ -65,6 +66,12 @@ class PvpPreviewTrainersSeeder extends Seeder
     {
         if (! app()->environment(['local', 'development', 'testing'])) {
             $this->command?->error('PvpPreviewTrainersSeeder is local/dev/testing only.');
+
+            return;
+        }
+
+        if (! PvpFeatureGate::enabled()) {
+            $this->command?->error('PvP is disabled: set GAME_FEATURE_PVP=true before seeding PvP preview trainers.');
 
             return;
         }
@@ -141,7 +148,6 @@ class PvpPreviewTrainersSeeder extends Seeder
                 $summary['created'] ? 'password='.self::PASSWORD : 'password=unchanged',
             ));
         }
-        $this->command?->warn('features.pvp remains false; authenticated private lobby preview only.');
         $this->command?->warn('Invite flow: ahahahah invites bombom (or the reverse) on /pvp.');
     }
 

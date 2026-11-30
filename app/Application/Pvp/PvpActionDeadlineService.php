@@ -22,7 +22,7 @@ final class PvpActionDeadlineService
 
     public function adjudicationEnabled(): bool
     {
-        return (bool) config('pvp.turn_timeout.enabled', false);
+        return PvpFeatureGate::enabled() && (bool) config('pvp.turn_timeout.enabled', false);
     }
 
     public function refreshDeadline(PvpBattle $battle, ?Carbon $now = null): void
