@@ -95,7 +95,11 @@ return [
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
-            'search_path' => 'public',
+            // Neon pooled (transaction) connections reject/session-leak SET search_path.
+            // Local Compose keeps the default; production API/console set DB_OMIT_SEARCH_PATH=true.
+            'search_path' => filter_var(env('DB_OMIT_SEARCH_PATH', false), FILTER_VALIDATE_BOOLEAN)
+                ? null
+                : env('DB_SEARCH_PATH', 'public'),
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
@@ -145,10 +149,12 @@ return [
 
     'redis' => [
 
-        'client' => env('REDIS_CLIENT', 'phpredis'),
+        // Predis is the tested client for Upstash TLS + ACLs. Production requires predis.
+        'client' => env('REDIS_CLIENT', 'predis'),
 
         'options' => [
             'cluster' => env('REDIS_CLUSTER', 'redis'),
+            // Production ACL requires an explicit prefix (Audit §4): battle-arena:laravel:
             'prefix' => env('REDIS_PREFIX', Str::slug((string) env('APP_NAME', 'laravel')).'-database-'),
             'persistent' => env('REDIS_PERSISTENT', false),
         ],
@@ -172,7 +178,8 @@ return [
             'username' => env('REDIS_USERNAME'),
             'password' => env('REDIS_PASSWORD'),
             'port' => env('REDIS_PORT', '6379'),
-            'database' => env('REDIS_CACHE_DB', '1'),
+            // Upstash exposes a single logical database; never use index 1 in production.
+            'database' => env('REDIS_CACHE_DB', '0'),
             'max_retries' => env('REDIS_MAX_RETRIES', 3),
             'backoff_algorithm' => env('REDIS_BACKOFF_ALGORITHM', 'decorrelated_jitter'),
             'backoff_base' => env('REDIS_BACKOFF_BASE', 100),
