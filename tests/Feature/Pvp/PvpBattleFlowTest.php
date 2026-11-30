@@ -12,11 +12,13 @@ use App\Domain\Pvp\Models\PvpRoom;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Mockery;
+use Tests\Support\EnablesPvp;
 use Tests\Support\MakesPlayers;
 use Tests\TestCase;
 
 class PvpBattleFlowTest extends TestCase
 {
+    use EnablesPvp;
     use MakesPlayers;
     use RefreshDatabase;
 

@@ -8,11 +8,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Support\Str;
 use Mockery;
+use Tests\Support\EnablesPvp;
 use Tests\Support\MakesPlayers;
 use Tests\TestCase;
 
 class PvpPrivateLobbyTest extends TestCase
 {
+    use EnablesPvp;
     use MakesPlayers;
     use RefreshDatabase;
 

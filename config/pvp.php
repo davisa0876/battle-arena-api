@@ -85,6 +85,10 @@ return [
         'loss_xp' => (int) env('PVP_NONCOMBAT_LOSS_XP', 0),
     ],
 
+    /*
+    | Release markers. They never enable PvP by themselves: the master switch is
+    | game.features.pvp (see App\Application\Pvp\PvpFeatureGate).
+    */
     'public_enabled' => (bool) env('PVP_PUBLIC_ENABLED', false),
 
     'preview_enabled' => (bool) env('PVP_PREVIEW_ENABLED', false),

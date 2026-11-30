@@ -2,6 +2,7 @@
 
 namespace App\Application\Battles;
 
+use App\Application\Pvp\PvpFeatureGate;
 use App\Domain\Battle\BattleEligibilityPolicy;
 use App\Domain\Battle\BattleRewardPolicy;
 use App\Domain\Progression\TrainerProgressionService;
@@ -39,6 +40,10 @@ class BattleRewardService
 
         if (! $verified) {
             throw new InvalidArgumentException('Only verified completed matches may award XP.');
+        }
+
+        if ($mode === BattleRewardPolicy::MODE_PVP) {
+            PvpFeatureGate::ensureEnabled();
         }
 
         if ($mode === BattleRewardPolicy::MODE_PVP && ! $this->eligibility->canEnterPvpForUser($user)) {

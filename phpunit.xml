@@ -39,6 +39,8 @@
         <server name="POKEAPI_REQUEST_DELAY_MS" value="0"/>
         <server name="POKEAPI_CACHE_TTL_SECONDS" value="0"/>
 
+        <server name="GAME_FEATURE_PVP" value="false"/>
+        <env name="GAME_FEATURE_PVP" value="false" force="true"/>
         <env name="APP_ENV" value="testing" force="true"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file" force="true"/>
         <env name="BCRYPT_ROUNDS" value="4" force="true"/>

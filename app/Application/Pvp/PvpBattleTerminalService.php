@@ -31,6 +31,8 @@ final class PvpBattleTerminalService
      */
     public function finalizeCombatRewards(PvpBattle $battle): ?array
     {
+        PvpFeatureGate::ensureEnabled();
+
         if ($battle->rewards_processed) {
             return $this->existingRewardPayload($battle);
         }
@@ -67,6 +69,8 @@ final class PvpBattleTerminalService
         ?int $timedOutUserId = null,
         array $eventPayload = [],
     ): array {
+        PvpFeatureGate::ensureEnabled();
+
         if ($battle->rewards_processed || $battle->isFinished()) {
             return $this->existingRewardPayload($battle) ?? [];
         }

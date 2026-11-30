@@ -8,11 +8,13 @@ use App\Domain\Pvp\Models\PvpRoomMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Mockery;
+use Tests\Support\EnablesPvp;
 use Tests\Support\MakesPlayers;
 use Tests\TestCase;
 
 class PvpOnlineOpponentsTest extends TestCase
 {
+    use EnablesPvp;
     use MakesPlayers;
     use RefreshDatabase;
 

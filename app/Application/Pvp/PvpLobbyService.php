@@ -26,6 +26,8 @@ final class PvpLobbyService
      */
     public function createRoom(User $host, string $inviteeHandle, ?string $idempotencyKey): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         $host->loadMissing('progress', 'profile');
         $fingerprint = ['invitee_handle' => PlayerProfile::normalizeHandle($inviteeHandle)];
 
@@ -130,6 +132,8 @@ final class PvpLobbyService
      */
     public function listInvitations(User $user, string $box, int $perPage = 20): LengthAwarePaginator
     {
+        PvpFeatureGate::ensureEnabled();
+
         $this->expireDuePendingForUser((int) $user->id);
 
         $query = PvpInvitation::query()
@@ -154,6 +158,8 @@ final class PvpLobbyService
      */
     public function currentLobby(User $user): ?array
     {
+        PvpFeatureGate::ensureEnabled();
+
         $roomId = PvpRoomMember::query()
             ->where('user_id', $user->id)
             ->whereNull('left_at')
@@ -177,6 +183,8 @@ final class PvpLobbyService
      */
     public function acceptInvitation(User $user, string $invitationId, ?string $idempotencyKey): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         return $this->idempotency->remember(
             $user,
             'accept_invitation',
@@ -252,6 +260,8 @@ final class PvpLobbyService
      */
     public function declineInvitation(User $user, string $invitationId, ?string $idempotencyKey): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         $this->expireInvitationIfDue($invitationId);
 
         return $this->respondAndClose(
@@ -270,6 +280,8 @@ final class PvpLobbyService
      */
     public function cancelInvitation(User $user, string $invitationId, ?string $idempotencyKey): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         $this->expireInvitationIfDue($invitationId);
 
         return $this->respondAndClose(
@@ -288,6 +300,8 @@ final class PvpLobbyService
      */
     public function getRoom(User $user, string $roomId): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         $room = $this->loadRoomOrFail($roomId);
         $this->assertActiveMember($room, $user);
 
@@ -305,6 +319,8 @@ final class PvpLobbyService
      */
     public function leaveRoom(User $user, string $roomId, ?string $idempotencyKey): array
     {
+        PvpFeatureGate::ensureEnabled();
+
         return $this->idempotency->remember(
             $user,
             'leave_room',

@@ -326,6 +326,10 @@ docker compose exec api php artisan trainer:award-xp misty 250 --source=dev --ke
 
 XP needed to advance from `level` to `level + 1` is `ceil(100 * 1.5 ^ (level - 1))` (100, 150, 225, 338, ...). Starters are limited to the stage-1 slugs in `config/game.php` and must be base forms in the catalog.
 
+## PvP master switch
+
+`GAME_FEATURE_PVP` (`game.features.pvp`) controls all PvP routes, services, scheduler adjudication and realtime hints. It is **off by default** (production); the local Compose environment turns it on. When off, PvP endpoints return `403` with code `PVP_DISABLED`. `PVP_PUBLIC_ENABLED` and `PVP_PREVIEW_ENABLED` never open it.
+
 ## Phase 5B.1 — Private PvP lobbies
 
 Authoritative private 1:1 lobbies live in Laravel (`/api/pvp/*`). Trainers must be level ≥ 6. Invitations resolve by exact `PlayerProfile.handle`. Node only relays post-commit notification hints after clients authenticate with realtime tickets and redeem one-use room subscription grants.

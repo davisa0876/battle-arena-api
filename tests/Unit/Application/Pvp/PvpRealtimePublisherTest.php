@@ -13,10 +13,13 @@ use Illuminate\Contracts\Redis\Factory as RedisFactory;
 use Illuminate\Redis\Connections\Connection;
 use Mockery;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\EnablesPvp;
 use Tests\TestCase;
 
 class PvpRealtimePublisherTest extends TestCase
 {
+    use EnablesPvp;
+
     private function lambdaClient(MockHandler $handler): LambdaClient
     {
         return new LambdaClient([
