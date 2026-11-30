@@ -57,12 +57,18 @@ return [
             'report' => false,
         ],
 
+        /*
+         | Explicit key/secret/token only when AWS_ENDPOINT is set (local RustFS / MinIO).
+         | Production omits them so the AWS SDK default credential provider chain supplies
+         | the Lambda execution-role credentials (including AWS_SESSION_TOKEN).
+         */
         's3' => [
             'driver' => 's3',
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            // Lambda execution-role credentials are temporary and require the session token.
-            'token' => env('AWS_SESSION_TOKEN'),
+            ...(! filled(env('AWS_ENDPOINT')) ? [] : [
+                'key' => env('AWS_ACCESS_KEY_ID'),
+                'secret' => env('AWS_SECRET_ACCESS_KEY'),
+                'token' => env('AWS_SESSION_TOKEN'),
+            ]),
             'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
             'bucket' => env('AWS_BUCKET'),
             'url' => env('AWS_URL'),
@@ -86,10 +92,11 @@ return [
          */
         'profiles' => [
             'driver' => 's3',
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            // Lambda execution-role credentials are temporary and require the session token.
-            'token' => env('AWS_SESSION_TOKEN'),
+            ...(! filled(env('AWS_ENDPOINT')) ? [] : [
+                'key' => env('AWS_ACCESS_KEY_ID'),
+                'secret' => env('AWS_SECRET_ACCESS_KEY'),
+                'token' => env('AWS_SESSION_TOKEN'),
+            ]),
             'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
             'bucket' => env('AWS_BUCKET'),
             'url' => env('AWS_URL'),

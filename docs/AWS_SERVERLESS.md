@@ -28,9 +28,9 @@ Status: **CP-03 runtime configuration implemented; never deployed.** Plan: `batt
 
 ## Production runtime defaults (Globals)
 
-`REDIS_CLIENT=predis`, `REDIS_DB=0`, `REDIS_CACHE_DB=0`, `REDIS_PREFIX=battle-arena:laravel:`, `CACHE_PREFIX=cache:`, `CACHE_STORE=redis`, `SESSION_DRIVER=redis`, `QUEUE_CONNECTION=sync`, `PVP_REALTIME_DRIVER=lambda`, `PROFILES_DISK=profiles`, `MAIL_MAILER=resend`, `DB_SSLMODE=require`. API/console also set `DB_OMIT_SEARCH_PATH=true` (Neon pooler). Migrate keeps a direct DB URL, omits Redis/Resend secrets, and forces `CACHE_STORE=array` / `SESSION_DRIVER=array`.
+`REDIS_CLIENT=predis`, `REDIS_DB=0`, `REDIS_CACHE_DB=0`, `REDIS_PREFIX=battle-arena:laravel:`, `CACHE_PREFIX=cache:`, `CACHE_STORE=redis`, `SESSION_DRIVER=redis`, `QUEUE_CONNECTION=sync`, `PVP_REALTIME_DRIVER=lambda`, `PROFILES_DISK=profiles`, `MAIL_MAILER=resend`, `DB_SSLMODE=require`. API/console also set `DB_OMIT_SEARCH_PATH=true` (Neon pooler). Migrate sets `BATTLE_ARENA_RUNTIME=migrate`, keeps a direct DB URL, omits Redis/Resend secrets, and forces `CACHE_STORE=array` / `SESSION_DRIVER=array`.
 
-S3 avatars: `AWS_BUCKET` only — no access keys and no custom endpoint (IAM role credentials).
+S3 avatars: `AWS_BUCKET` only — no custom endpoint. Disk config omits access keys so the AWS SDK default credential chain uses the Lambda execution role (including temporary `AWS_SESSION_TOKEN`). Local RustFS keeps explicit keys via `AWS_ENDPOINT`.
 
 ## Parameters supplied at deploy time
 

@@ -89,6 +89,7 @@ class SamTemplateTest extends TestCase
         $this->assertArrayNotHasKey('AWS_ENDPOINT', $api);
 
         $migrate = $this->env('MigrateFunction');
+        $this->assertSame('migrate', $migrate['BATTLE_ARENA_RUNTIME']);
         $this->assertSame('array', $migrate['CACHE_STORE']);
         $this->assertSame('array', $migrate['SESSION_DRIVER']);
         $this->assertArrayNotHasKey('REDIS_URL', $migrate);
