@@ -2,16 +2,19 @@
 
 namespace App\Application\Config;
 
+use Illuminate\Support\ConfigurationUrlParser;
 use RuntimeException;
 
 /**
  * Fail-fast checks for production Lambda runtimes. Local and testing are untouched.
  *
- * The migration function (CACHE_STORE=array) only validates database basics so it
- * never needs Redis, mail or avatar configuration.
+ * The migration function (BATTLE_ARENA_RUNTIME=migrate) only validates database
+ * basics so it never needs Redis, mail or avatar configuration.
  */
 final class ProductionRuntimeGuard
 {
+    public const RUNTIME_MIGRATE = 'migrate';
+
     /**
      * @throws RuntimeException
      */
@@ -50,8 +53,7 @@ final class ProductionRuntimeGuard
 
     private function isMigrationOnlyRuntime(): bool
     {
-        return (string) config('cache.default') === 'array'
-            && (string) config('session.driver') === 'array';
+        return $this->raw('BATTLE_ARENA_RUNTIME') === self::RUNTIME_MIGRATE;
     }
 
     /**
@@ -69,8 +71,14 @@ final class ProductionRuntimeGuard
             $failures[] = 'APP_DEBUG must be false';
         }
 
-        if ($this->looksLikeUnresolvedBrefSecret((string) config('database.connections.pgsql.url', ''))) {
-            $failures[] = 'DB_URL must be resolved at runtime (bref-ssm), not left as a literal reference';
+        $dbUrl = (string) config('database.connections.pgsql.url', '');
+        $failures = [...$failures, ...$this->secretFailures('DB_URL', $dbUrl)];
+
+        if ($this->databaseTlsMissing(
+            $dbUrl,
+            (string) config('database.connections.pgsql.sslmode', ''),
+        )) {
+            $failures[] = 'DB_URL / DB_SSLMODE must enforce sslmode=require after URL parsing';
         }
 
         return $failures;
@@ -93,10 +101,6 @@ final class ProductionRuntimeGuard
 
         if (config('database.connections.pgsql.search_path') !== null) {
             $failures[] = 'pgsql search_path must be omitted for Neon pooled connections';
-        }
-
-        if ((string) config('database.connections.pgsql.sslmode') !== 'require') {
-            $failures[] = 'DB_SSLMODE must be require';
         }
 
         if ((string) config('database.redis.client') !== 'predis') {
@@ -140,42 +144,82 @@ final class ProductionRuntimeGuard
         }
 
         if (filled(config('filesystems.disks.profiles.endpoint'))) {
-            $failures[] = 'AWS_ENDPOINT must be unset so S3 uses IAM role credentials';
+            $failures[] = 'AWS_ENDPOINT must be unset so S3 uses the AWS SDK default credential chain';
         }
 
+        // Disk config must not pin static keys; Lambda role credentials come from the SDK chain.
         if (filled(config('filesystems.disks.profiles.key')) || filled(config('filesystems.disks.profiles.secret'))) {
-            $failures[] = 'AWS access keys must be unset so S3 uses the Lambda execution role';
+            $failures[] = 'S3 disk credentials must be unset so the AWS SDK default credential chain is used';
         }
 
         if ((string) config('mail.default') !== 'resend') {
             $failures[] = 'MAIL_MAILER must be resend';
         }
 
-        if (! filled(config('services.resend.key'))) {
-            $failures[] = 'RESEND_API_KEY must be set';
-        }
+        $appKey = (string) config('app.key', '');
+        $dbUrl = (string) config('database.connections.pgsql.url', '');
+        $redisUrl = (string) config('database.redis.default.url', '');
+        $resendKey = (string) config('services.resend.key', '');
 
         foreach ([
-            'APP_KEY' => (string) config('app.key', ''),
-            'DB_URL' => (string) config('database.connections.pgsql.url', ''),
-            'REDIS_URL' => (string) config('database.redis.default.url', ''),
-            'RESEND_API_KEY' => (string) config('services.resend.key', ''),
+            'APP_KEY' => $appKey,
+            'DB_URL' => $dbUrl,
+            'REDIS_URL' => $redisUrl,
+            'RESEND_API_KEY' => $resendKey,
         ] as $name => $value) {
-            if ($this->looksLikeUnresolvedBrefSecret($value)) {
-                $failures[] = "{$name} must be resolved at runtime (bref-ssm), not left as a literal reference";
-            }
+            $failures = [...$failures, ...$this->secretFailures($name, $value)];
         }
 
-        if ($this->redisUrlMissingTls((string) config('database.redis.default.url', ''))) {
+        if ($this->databaseTlsMissing(
+            $dbUrl,
+            (string) config('database.connections.pgsql.sslmode', ''),
+        )) {
+            $failures[] = 'DB_URL / DB_SSLMODE must enforce sslmode=require after URL parsing';
+        }
+
+        if ($this->redisUrlMissingTls($redisUrl)) {
             $failures[] = 'REDIS_URL must use rediss:// (TLS) in production';
         }
 
         return $failures;
     }
 
+    /**
+     * @return list<string>
+     */
+    private function secretFailures(string $name, string $value): array
+    {
+        if ($value === '' || trim($value) === '') {
+            return ["{$name} must be set"];
+        }
+
+        if ($this->looksLikeUnresolvedBrefSecret($value)) {
+            return ["{$name} must be resolved at runtime (bref-ssm), not left as a literal reference"];
+        }
+
+        return [];
+    }
+
     private function looksLikeUnresolvedBrefSecret(string $value): bool
     {
         return str_starts_with($value, 'bref-ssm:');
+    }
+
+    /**
+     * Effective sslmode after Laravel merges DB_URL query options over DB_SSLMODE.
+     */
+    private function databaseTlsMissing(string $url, string $configuredSslmode): bool
+    {
+        if ($url === '' || $this->looksLikeUnresolvedBrefSecret($url)) {
+            return false;
+        }
+
+        $parsed = (new ConfigurationUrlParser)->parseConfiguration([
+            'url' => $url,
+            'sslmode' => $configuredSslmode,
+        ]);
+
+        return (string) ($parsed['sslmode'] ?? '') !== 'require';
     }
 
     private function redisUrlMissingTls(string $url): bool
@@ -184,7 +228,9 @@ final class ProductionRuntimeGuard
             return false;
         }
 
-        return ! str_starts_with($url, 'rediss://');
+        $scheme = strtolower((string) (parse_url($url, PHP_URL_SCHEME) ?? ''));
+
+        return $scheme !== 'rediss';
     }
 
     private function raw(string $key): ?string

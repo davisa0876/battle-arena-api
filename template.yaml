@@ -275,6 +275,8 @@ Resources:
       Environment:
         Variables:
           BREF_RUNTIME: console
+          # Explicit migration designation for ProductionRuntimeGuard (not inferred from cache/session).
+          BATTLE_ARENA_RUNTIME: migrate
           DB_URL: !Sub bref-ssm:${DatabaseMigratorUrlParameterName}
           # Direct Neon connection: keep search_path. No Redis/mail/S3 secrets.
           DB_OMIT_SEARCH_PATH: 'false'
