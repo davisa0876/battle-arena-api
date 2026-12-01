@@ -102,8 +102,16 @@ function uniquePlayerId(): int
 }
 
 $url = getenv('REDIS_API_URL') ?: '';
+$urlFile = getenv('REDIS_API_URL_FILE') ?: '';
+if ($url === '' && $urlFile !== '') {
+    if (! is_readable($urlFile)) {
+        fwrite(STDERR, "REDIS_API_URL_FILE is not readable.\n");
+        exit(2);
+    }
+    $url = trim((string) file_get_contents($urlFile));
+}
 if ($url === '') {
-    fwrite(STDERR, "REDIS_API_URL is required. Do not commit it.\n");
+    fwrite(STDERR, "REDIS_API_URL or REDIS_API_URL_FILE is required. Do not commit it.\n");
     exit(2);
 }
 
@@ -134,6 +142,10 @@ if (! $allowPlain && ($parts['scheme'] ?? '') !== 'rediss') {
 }
 
 $runId = uniqueRunId();
+if (! preg_match('/^[0-9a-f]{16}$/', $runId)) {
+    fwrite(STDERR, "internal run id must be 16 lowercase hex chars\n");
+    exit(2);
+}
 $playerId = uniquePlayerId();
 $laravelKey = "battle-arena:laravel:cp05:{$runId}:probe";
 $lockKey = "battle-arena:laravel:cp05:{$runId}:lock";
@@ -154,19 +166,21 @@ $ticketPayload = json_encode([
 
 fwrite(STDOUT, 'CP-05 Predis smoke run_id='.$runId.' player_id='.$playerId.' target='.targetSummary($url)."\n");
 
-$client = new Client($url, [
-    'parameters' => [
-        'timeout' => CONNECT_TIMEOUT_SEC,
-        'read_write_timeout' => RW_TIMEOUT_SEC,
-    ],
-    'exceptions' => true,
-]);
-
+/** @var Client|null $client */
+$client = null;
 /** @var list<string> $cleanup */
 $cleanup = [];
 $ticketCreated = false;
 
 try {
+    $client = new Client($url, [
+        'parameters' => [
+            'timeout' => CONNECT_TIMEOUT_SEC,
+            'read_write_timeout' => RW_TIMEOUT_SEC,
+        ],
+        'exceptions' => true,
+    ]);
+
     $pong = $client->ping();
     $pongStr = is_object($pong) ? (string) $pong : (string) $pong;
     expectOk(
@@ -248,25 +262,29 @@ try {
     fwrite(STDOUT, 'PASS Predis ACL smoke ('.$runId.")\n");
 } catch (Throwable $e) {
     fwrite(STDERR, sanitize($e->getMessage())."\n");
-    if ($ticketCreated) {
-        try {
-            $client->del($ticketKey);
-        } catch (Throwable) {
+    if ($client instanceof Client) {
+        if ($ticketCreated) {
+            try {
+                $client->del($ticketKey);
+            } catch (Throwable) {
+            }
         }
-    }
-    foreach ($cleanup as $key) {
-        try {
-            $client->del($key);
-        } catch (Throwable) {
+        foreach ($cleanup as $key) {
+            try {
+                $client->del($key);
+            } catch (Throwable) {
+            }
         }
     }
     exit(1);
 }
 
-foreach ($cleanup as $key) {
-    try {
-        $client->del($key);
-    } catch (Throwable) {
+if ($client instanceof Client) {
+    foreach ($cleanup as $key) {
+        try {
+            $client->del($key);
+        } catch (Throwable) {
+        }
     }
 }
 
