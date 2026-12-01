@@ -63,6 +63,13 @@ Parameters:
     Type: String
     AllowedPattern: '^[^\s@]+@[^\s@]+\.[^\s@]+$'
     Description: Verified Resend From address (not a secret).
+  SanctumStatefulDomains:
+    Type: String
+    Description: Comma-separated browser hosts for Sanctum cookie auth (no scheme), e.g. dxxx.cloudfront.net or app.example.com.
+  SessionDomain:
+    Type: String
+    Default: ''
+    Description: Optional SESSION_DOMAIN (parent domain with leading dot for custom domains). Leave empty for host-only CloudFront cookies.
 
 Globals:
   Function:
@@ -221,6 +228,10 @@ Resources:
           BREF_BINARY_RESPONSES: '1'
           APP_URL: !Ref AppUrl
           FRONTEND_URL: !Ref FrontendOrigins
+          SANCTUM_STATEFUL_DOMAINS: !Ref SanctumStatefulDomains
+          SESSION_DOMAIN: !Ref SessionDomain
+          SESSION_SECURE_COOKIE: 'true'
+          SESSION_SAME_SITE: lax
           CORS_MAX_AGE: '7200'
           PUBLIC_WS_URL: !Ref PublicWebSocketUrl
           PVP_REALTIME_LAMBDA_FUNCTION: !Ref RealtimeFunctionName

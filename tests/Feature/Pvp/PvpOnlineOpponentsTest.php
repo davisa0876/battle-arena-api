@@ -29,8 +29,12 @@ class PvpOnlineOpponentsTest extends TestCase
     private function fakePresence(array $onlineIds): void
     {
         $connection = Mockery::mock(\Illuminate\Redis\Connections\Connection::class);
-        $connection->shouldReceive('smembers')
-            ->with('battle-arena:presence:online')
+        $connection->shouldReceive('zrangebyscore')
+            ->withArgs(function (string $key, string $min, string $max): bool {
+                return $key === 'battle-arena:presence:expiry'
+                    && ctype_digit($min)
+                    && $max === '+inf';
+            })
             ->andReturn(array_map(static fn ($id) => (string) $id, $onlineIds));
 
         $factory = Mockery::mock(\Illuminate\Contracts\Redis\Factory::class);

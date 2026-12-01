@@ -1,6 +1,10 @@
 # Serverless deployment definition (AWS SAM + Bref v3)
 
-Status: **CP-03 runtime configuration implemented; never deployed.** Plan: `battle-arena-infra/docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md`.
+Status: **CP-06 artifact validation complete (zip packaging). CP-07 workflows prepared; never deployed.** Plan: `battle-arena-infra/docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md`. Owner checklist: `battle-arena-infra/docs/aws/OWNER_MANUAL_AWS_CHECKLIST.md`.
+
+## Decision D5
+
+**Zip packaging** (not container images): `CodeUri: .aws-build/app` + Bref PHP/GD layers. Measured production `--no-dev` package (2026-12-01): about **105–129 MB** unzipped, **~20 MB** zip — under Lambda’s 250 MB unzipped limit. No ECR.
 
 ## Files
 
@@ -8,7 +12,11 @@ Status: **CP-03 runtime configuration implemented; never deployed.** Plan: `batt
 |---|---|
 | `template.yaml` | HTTP API, three Lambda functions, roles, log groups |
 | `samconfig.toml` | region (`us-east-1`); no secrets |
-| `scripts/build-lambda.sh` | builds `.aws-build/app` from an allowlist (never caches `config.php`) |
+| `scripts/build-lambda.sh` | builds `.aws-build/app` + size budgets; allowlist only |
+| `scripts/zip-lambda-artifact.php` | zip helper when `zip` is unavailable |
+| `scripts/run-build-lambda-docker.sh` | optional Docker host helper |
+| `.github/workflows/ci.yml` | includes `lambda-artifact` job |
+| `.github/workflows/deploy-aws.yml` | manual OIDC `sam deploy` from `main` |
 | `php/conf.d/battle-arena.ini` | enables `intl` in the Bref runtime |
 | `app/Application/Config/ProductionRuntimeGuard.php` | fail-fast production settings check |
 
@@ -16,60 +24,41 @@ Status: **CP-03 runtime configuration implemented; never deployed.** Plan: `batt
 
 | Function | Runtime | Timeout | Secrets | AWS permissions |
 |---|---|---|---|---|
-| `api` | Bref FPM, behind the HTTP API `$default` route | 28 s | APP_KEY, app database URL, Redis URL, Resend API key | own log group, `ssm:GetParameters` on those four, avatar objects under `profiles/*` plus `s3:ListBucket`, invoke the realtime function |
-| `console` | Bref console, manual invocation | 300 s | the same four | own log group, `ssm:GetParameters` on those four |
-| `migrate` | Bref console, manual invocation | 300 s | **migrator database URL only** | own log group, `ssm:GetParameters` on that one |
+| `api` | Bref FPM, HTTP API `$default` | 28 s | APP_KEY, app DB URL, Redis URL, Resend | logs, SSM (those four), S3 avatars, invoke realtime |
+| `console` | Bref console, manual | 300 s | same four | logs, SSM (those four) |
+| `migrate` | Bref console, manual | 300 s | **migrator DB URL only** | logs, SSM (that one) |
 
-- No schedule exists. PvP, turn timeouts and API docs are `false`.
-- Log groups keep 7 days. API Gateway access logs are not enabled.
-- Secrets are `bref-ssm:` references resolved at cold start by `bref/secrets-loader`. Never use `${ssm:…}` deploy-time substitution (it would store clear text in the function configuration).
-- Configuration is **not** baked with `config:cache`. The build refuses `.env*` and `bootstrap/cache/config.php`.
-- The deployment identity (CP-07) needs its own policy. Only it should be allowed to invoke `migrate`.
+- No schedule. PvP, turn timeouts and API docs are `false`.
+- Log retention 7 days. API Gateway access logs off.
+- Secrets are `bref-ssm:` at cold start only.
+- Config is **not** `config:cache`d.
 
-## Production runtime defaults (Globals)
+## Parameters (deploy time)
 
-`REDIS_CLIENT=predis`, `REDIS_DB=0`, `REDIS_CACHE_DB=0`, `REDIS_PREFIX=battle-arena:laravel:`, `CACHE_PREFIX=cache:`, `CACHE_STORE=redis`, `SESSION_DRIVER=redis`, `QUEUE_CONNECTION=sync`, `PVP_REALTIME_DRIVER=lambda`, `PROFILES_DISK=profiles`, `MAIL_MAILER=resend`, `DB_SSLMODE=require`. API/console also set `DB_OMIT_SEARCH_PATH=true` (Neon pooler). Migrate sets `BATTLE_ARENA_RUNTIME=migrate`, keeps a direct DB URL, omits Redis/Resend secrets, and forces `CACHE_STORE=array` / `SESSION_DRIVER=array`.
+SSM **names**: `AppKeyParameterName`, `DatabaseAppUrlParameterName`, `DatabaseMigratorUrlParameterName`, `RedisApiUrlParameterName`, `ResendApiKeyParameterName`.
 
-S3 avatars: `AWS_BUCKET` only — no custom endpoint. Disk config omits access keys so the AWS SDK default credential chain uses the Lambda execution role (including temporary `AWS_SESSION_TOKEN`). Local RustFS keeps explicit keys via `AWS_ENDPOINT`.
+Non-secret: `AssetsBucketName`, `RealtimeFunctionName`, `AppUrl`, `FrontendOrigins`, `PublicWebSocketUrl`, `MailFromAddress`, `SanctumStatefulDomains`, `SessionDomain` (optional).
 
-## Parameters supplied at deploy time
-
-SSM parameter **names** (values created by the owner; never committed): `AppKeyParameterName`, `DatabaseAppUrlParameterName`, `DatabaseMigratorUrlParameterName`, `RedisApiUrlParameterName`, `ResendApiKeyParameterName`.
-
-Non-secret deploy parameters: `AssetsBucketName`, `RealtimeFunctionName`, `AppUrl`, `FrontendOrigins`, `PublicWebSocketUrl`, `MailFromAddress`.
-
-Layer ARNs have defaults. Update `BrefPhpLayerArn` together with `bref/bref`. Check `GdLayerArn` when upgrading.
-
-## Owner: Parameter Store (SecureString) checklist
-
-Create these parameters in `us-east-1` before deploy (CP-07). Pass only the **parameter names** into SAM. Do not put values in git, chat, or this document.
-
-| Purpose | Content (description only) | Consumed by |
-|---|---|---|
-| Application key | Laravel `APP_KEY` (`base64:…`) | api, console |
-| App database URL | Neon **pooled** URL, app role, `sslmode=require` | api, console |
-| Migrator database URL | Neon **direct** (non-pooler) URL, migrator role, `sslmode=require` | migrate only |
-| API Redis URL | Upstash `rediss://…` URL for the API ACL user | api, console |
-| Resend API key | Resend secret for transactional mail | api, console |
-
-## Build and validate (no AWS credentials needed)
+## Build and validate (no AWS credentials)
 
 ```bash
-bash scripts/build-lambda.sh          # Linux, PHP 8.4, Composer
-sam validate --lint                   # local lint only
+bash scripts/build-lambda.sh          # Linux/CI PHP 8.4 + Composer
+# or: bash scripts/run-build-lambda-docker.sh
+sam validate --lint
 ```
 
-Deployment (`sam deploy`) waits for checkpoint CP-07.
+Budgets (defaults): unzipped ≤ 200 MB, zip ≤ 60 MB.
 
-## HTTP behaviour
+## Deploy (CP-07 — owner)
 
-- **Client IP:** `UseLambdaSourceIp` takes the address from the API Gateway request context. Behind CloudFront that is the edge address: CP-08.
-- **Proxies:** `TRUSTED_PROXIES` defaults to `127.0.0.1`.
-- **CORS:** Laravel (`FRONTEND_URL`, `CORS_MAX_AGE`).
-- **API docs:** `API_DOCS_ENABLED`; unset means enabled only for `local` and `testing`.
-- **Mail:** Resend in production; Mailpit SMTP remains the local Compose default.
-- The bridge's `/signed-upload-url` route is disabled (`config/bref.php`).
+1. Create OIDC role + set `AWS_API_DEPLOY_ROLE_ARN` and `AWS_API_SAM_PARAMETER_OVERRIDES`.
+2. Merge to `main`.
+3. Actions → **Deploy API to AWS** (optional migrations checkbox).
 
-## Still later
+See owner checklist for order (realtime first).
 
-Realtime Lambda packaging (CP-04), Redis ACL application (CP-05), production artifact size CI (CP-06), deploy/CI (CP-07).
+## HTTP / CloudFront (CP-08)
+
+- Same-origin `/api` + `/sanctum` via existing CloudFront (D3).
+- Set `SanctumStatefulDomains` to the browser host; `SESSION_SECURE_COOKIE=true`.
+- SPA error mapping must not mask API statuses — `battle-arena-web/docs/CLOUDFRONT_API_INTEGRATION.md`.

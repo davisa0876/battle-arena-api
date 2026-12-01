@@ -16,9 +16,9 @@ use Throwable;
 
 /**
  * Lists PvP-eligible trainers currently connected to the realtime gateway.
- * Presence is owned by battle-arena-realtime (Redis SET): clients keep a WS open while
- * authenticated and PvP-level-unlocked on any screen — not only the PvP lobby.
- * Invite still uses POST /pvp/rooms (exact handle or pick from this list).
+ * Presence is owned by battle-arena-realtime. Laravel reads the expiry ZSET
+ * (live scores only) so missed $disconnect cannot leave trainers visible forever
+ * without periodic polling. Invite still uses POST /pvp/rooms.
  */
 final class PvpOnlineOpponentsService
 {
@@ -104,15 +104,19 @@ final class PvpOnlineOpponentsService
     }
 
     /**
+     * Live presence only: members whose expiry score is still in the future.
+     * Stale SET members (missed disconnect, no later mutation) are ignored.
+     *
      * @return list<int>
      */
     private function readOnlineUserIds(): array
     {
-        $key = (string) config('pvp.presence.online_set_key');
+        $expiryKey = (string) config('pvp.presence.expiry_zset_key', 'battle-arena:presence:expiry');
         $connection = (string) config('pvp.presence.redis_connection', 'ws_tickets');
+        $nowMs = (string) (int) floor(microtime(true) * 1000);
 
         try {
-            $raw = $this->redis->connection($connection)->smembers($key);
+            $raw = $this->redis->connection($connection)->zrangebyscore($expiryKey, $nowMs, '+inf');
         } catch (Throwable) {
             return [];
         }
