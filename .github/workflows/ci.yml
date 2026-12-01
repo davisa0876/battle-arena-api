@@ -196,3 +196,39 @@ jobs:
       - name: Check code style (Pint)
         run: vendor/bin/pint --test
         continue-on-error: true
+
+  lambda-artifact:
+    name: lambda-artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, pdo_pgsql, bcmath, intl, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Build and size-check production package
+        run: bash scripts/build-lambda.sh
+
+      - name: Set up SAM CLI
+        uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - name: Validate SAM template
+        run: sam validate --lint
+
+      - name: Refuse secrets in artifact tree
+        run: |
+          if find .aws-build/app -name '.env*' -o -name '*.sqlite' -o -name 'config.php' | grep -E '.'; then
+            echo "::error::Forbidden file present in Lambda package"
+            exit 1
+          fi
+          test ! -d .aws-build/app/tests
+          test -f .aws-build/app/vendor/autoload.php
+          echo "Artifact security checks OK"
