@@ -143,7 +143,7 @@ class SamTemplateTest extends TestCase
 
     public function test_it_packages_the_prebuilt_zip_directory_and_cookie_session_env(): void
     {
-        $this->assertSame('.aws-build/app', $this->functions()['ApiFunction']['Properties']['CodeUri']);
+        $this->assertSame('.aws-build/app', $this->template['Globals']['Function']['CodeUri']);
         $api = $this->env('ApiFunction');
         $this->assertArrayHasKey('SANCTUM_STATEFUL_DOMAINS', $api);
         $this->assertSame('true', $api['SESSION_SECURE_COOKIE']);
