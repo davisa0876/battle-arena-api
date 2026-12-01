@@ -28,6 +28,10 @@ class LogoutClearsPresenceTest extends TestCase
             ->once()
             ->with('battle-arena:presence:conns', (string) $user->id)
             ->andReturn(1);
+        $connection->shouldReceive('zrem')
+            ->once()
+            ->with('battle-arena:presence:expiry', (string) $user->id)
+            ->andReturn(1);
 
         $factory = Mockery::mock(RedisFactory::class);
         $factory->shouldReceive('connection')

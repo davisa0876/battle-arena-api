@@ -22,7 +22,7 @@ class PvpPresenceClearServiceTest extends TestCase
     }
 
     #[Test]
-    public function test_removes_online_set_and_conn_hash_fields(): void
+    public function test_removes_online_set_conn_hash_and_expiry_fields(): void
     {
         $connection = Mockery::mock(\Illuminate\Redis\Connections\Connection::class);
         $connection->shouldReceive('srem')
@@ -32,6 +32,10 @@ class PvpPresenceClearServiceTest extends TestCase
         $connection->shouldReceive('hdel')
             ->once()
             ->with('battle-arena:presence:conns', '42')
+            ->andReturn(1);
+        $connection->shouldReceive('zrem')
+            ->once()
+            ->with('battle-arena:presence:expiry', '42')
             ->andReturn(1);
 
         $factory = Mockery::mock(RedisFactory::class);

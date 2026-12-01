@@ -52,6 +52,8 @@ return [
         'online_set_key' => env('PVP_PRESENCE_ONLINE_SET_KEY', 'battle-arena:presence:online'),
         // Must match battle-arena-realtime PRESENCE_CONN_HASH_KEY.
         'conn_hash_key' => env('PVP_PRESENCE_CONN_HASH_KEY', 'battle-arena:presence:conns'),
+        // Live members only (score = expiry ms). Must match PRESENCE_EXPIRY_ZSET_KEY.
+        'expiry_zset_key' => env('PVP_PRESENCE_EXPIRY_ZSET_KEY', 'battle-arena:presence:expiry'),
         'max_results' => (int) env('PVP_PRESENCE_MAX_RESULTS', 40),
     ],
 
