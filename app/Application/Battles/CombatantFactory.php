@@ -94,9 +94,15 @@ final class CombatantFactory
     {
         $versionGroup = $this->rules->versionGroup();
 
+        $learnMethods = $this->rules->learnMethods();
+
         $learnable = CreatureLearnableMove::query()
             ->where('creature_id', $creature->id)
             ->where('version_group', $versionGroup)
+            ->when(
+                $learnMethods !== [],
+                fn ($query) => $query->whereIn('learn_method', $learnMethods),
+            )
             ->with('move')
             ->orderByRaw("case when learn_method = 'level-up' then 0 else 1 end")
             ->orderByRaw('case when learn_level is null or learn_level = 0 then 9999 else learn_level end')

@@ -85,6 +85,65 @@ class CombatantFactoryLoadoutTest extends TestCase
         $this->assertNotContains('tackle', $slugs);
     }
 
+    public function test_loadout_ignores_machine_learn_methods_by_default(): void
+    {
+        app(SeedCombatDataService::class)->seed();
+
+        $fire = CreatureType::query()->firstOrCreate(
+            ['slug' => 'fire'],
+            ['name' => 'Fire', 'provider' => 'pokeapi', 'external_id' => 10],
+        );
+        $creature = Creature::factory()->create([
+            'slug' => 'charmander-method-filter',
+            'name' => 'Charmander Filter',
+            'external_id' => 4001,
+            'species_external_id' => 4001,
+        ]);
+        $creature->types()->sync([$fire->id => ['slot' => 1]]);
+        CreatureLearnableMove::query()->where('creature_id', $creature->id)->delete();
+
+        $ember = \App\Domain\Battle\Models\Move::query()->where('slug', 'ember')->firstOrFail();
+        $thunderPunch = \App\Domain\Battle\Models\Move::query()->updateOrCreate(
+            ['slug' => 'thunder-punch'],
+            [
+                'provider' => 'pokeapi',
+                'external_id' => 9,
+                'name' => 'Thunder Punch',
+                'power' => 75,
+                'accuracy' => 100,
+                'pp' => 15,
+                'damage_class' => 'physical',
+                'type_slug' => 'electric',
+                'priority' => 0,
+                'version_group' => (string) config('game.pve.version_group'),
+                'is_mvp_supported' => true,
+            ],
+        );
+
+        CreatureLearnableMove::query()->create([
+            'creature_id' => $creature->id,
+            'move_id' => $ember->id,
+            'version_group' => (string) config('game.pve.version_group'),
+            'learn_level' => 1,
+            'learn_method' => 'level-up',
+        ]);
+        CreatureLearnableMove::query()->create([
+            'creature_id' => $creature->id,
+            'move_id' => $thunderPunch->id,
+            'version_group' => (string) config('game.pve.version_group'),
+            'learn_level' => 0,
+            'learn_method' => 'machine',
+        ]);
+
+        $slugs = array_map(
+            static fn ($m) => $m->slug,
+            app(CombatantFactory::class)->previewLoadoutFor($creature->fresh(['types'])),
+        );
+
+        $this->assertContains('ember', $slugs);
+        $this->assertNotContains('thunder-punch', $slugs);
+    }
+
     public function test_battle_loadout_uses_full_learnset_when_max_moves_is_null(): void
     {
         config(['game.pve.max_moves' => null]);

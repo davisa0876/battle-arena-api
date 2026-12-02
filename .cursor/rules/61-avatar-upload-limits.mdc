@@ -1,0 +1,16 @@
+---
+description: Avatar product vs edge upload limits; WAF SizeRestrictions_BODY
+globs:
+  - config/game.php
+  - app/Application/Players/**
+  - app/Http/Requests/Profile/Avatar*
+  - docs/AVATAR_UPLOAD_AND_HTTP_ERRORS.md
+---
+
+# Avatar upload limits
+
+- **Product max** (`game.avatar.max_upload_kb`, env `AVATAR_MAX_UPLOAD_KB`): Laravel file validation. Default 2048 KB.
+- **Edge body ceiling** (`game.avatar.max_request_body_kb`, env `AVATAR_MAX_REQUEST_BODY_KB`): optional entire multipart request size published on `GET /api/game/rules`. Production CloudFront WAF `SizeRestrictions_BODY` ≈ 8 KB. Setting the env **advertises** the limit; it does **not** change WAF.
+- Owner decision: preserve WAF. Do not disable `SizeRestrictions_BODY` or add paid upload infra for avatars without a new checkpoint.
+- Future option (not implemented): presigned S3 uploads.
+- Bump `rules_version` when avatar rules shape/values change.

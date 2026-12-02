@@ -29,6 +29,30 @@ class PveRulesProvider
     }
 
     /**
+     * Allowed PokéAPI learn methods for import + battle loadouts.
+     * Empty list means “no filter” (legacy: level-up + machine + egg + …).
+     *
+     * @return list<string>
+     */
+    public function learnMethods(): array
+    {
+        $raw = $this->config->get('game.pve.learn_methods', ['level-up']);
+        if (! is_array($raw)) {
+            return ['level-up'];
+        }
+
+        $methods = [];
+        foreach ($raw as $method) {
+            $trimmed = trim((string) $method);
+            if ($trimmed !== '') {
+                $methods[] = $trimmed;
+            }
+        }
+
+        return array_values(array_unique($methods));
+    }
+
+    /**
      * Optional soft cap on battle loadout size. null/0 = full eligible learnset.
      */
     public function maxMoves(): ?int

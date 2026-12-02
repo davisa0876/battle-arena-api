@@ -6,6 +6,7 @@ namespace App\Infrastructure\External\PokeApi;
 
 use App\Application\Battles\DTO\ExternalLearnableMoveRef;
 use App\Application\Battles\DTO\ExternalMoveData;
+use Illuminate\Contracts\Config\Repository as Config;
 
 /**
  * Maps PokeAPI move and learnset payloads into provider-neutral DTOs.
@@ -31,6 +32,10 @@ final class PokeApiCombatMapper
         'platinum',
         'diamond-pearl',
     ];
+
+    public function __construct(
+        private readonly ?Config $config = null,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $payload
@@ -60,6 +65,9 @@ final class PokeApiCombatMapper
      * Returns the learnset of the requested version group, else of the first fallback group that has
      * one, else the best entry per move across all groups. Results may therefore come from a
      * different generation than requested.
+     *
+     * Only methods in `game.pve.learn_methods` are kept (default: level-up). An empty allow-list
+     * disables filtering (legacy TM/egg/tutor included).
      *
      * @param  array<string, mixed>  $pokemonPayload
      * @return list<ExternalLearnableMoveRef>
@@ -91,6 +99,7 @@ final class PokeApiCombatMapper
     private function extractForVersionGroup(array $pokemonPayload, string $versionGroup): array
     {
         $byMoveId = [];
+        $allowed = $this->allowedLearnMethods();
 
         foreach ($pokemonPayload['moves'] ?? [] as $row) {
             if (! is_array($row)) {
@@ -114,6 +123,10 @@ final class PokeApiCombatMapper
                 }
 
                 $method = (string) data_get($detail, 'move_learn_method.name', '');
+                if (! $this->methodAllowed($method, $allowed)) {
+                    continue;
+                }
+
                 $level = isset($detail['level_learned_at']) ? (int) $detail['level_learned_at'] : null;
                 $candidate = [
                     'method' => $method !== '' ? $method : null,
@@ -149,6 +162,7 @@ final class PokeApiCombatMapper
     private function extractBestAcrossAllVersionGroups(array $pokemonPayload): array
     {
         $byMoveId = [];
+        $allowed = $this->allowedLearnMethods();
 
         foreach ($pokemonPayload['moves'] ?? [] as $row) {
             if (! is_array($row)) {
@@ -168,6 +182,10 @@ final class PokeApiCombatMapper
                     continue;
                 }
                 $method = (string) data_get($detail, 'move_learn_method.name', '');
+                if (! $this->methodAllowed($method, $allowed)) {
+                    continue;
+                }
+
                 $level = isset($detail['level_learned_at']) ? (int) $detail['level_learned_at'] : null;
                 $candidate = [
                     'method' => $method !== '' ? $method : null,
@@ -191,6 +209,39 @@ final class PokeApiCombatMapper
         }
 
         return array_values($byMoveId);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function allowedLearnMethods(): array
+    {
+        $raw = $this->config?->get('game.pve.learn_methods', ['level-up']) ?? ['level-up'];
+        if (! is_array($raw)) {
+            return ['level-up'];
+        }
+
+        $methods = [];
+        foreach ($raw as $method) {
+            $trimmed = trim((string) $method);
+            if ($trimmed !== '') {
+                $methods[] = $trimmed;
+            }
+        }
+
+        return array_values(array_unique($methods));
+    }
+
+    /**
+     * @param  list<string>  $allowed
+     */
+    private function methodAllowed(string $method, array $allowed): bool
+    {
+        if ($allowed === []) {
+            return true;
+        }
+
+        return in_array($method, $allowed, true);
     }
 
     /**

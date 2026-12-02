@@ -11,7 +11,7 @@ class GameRulesApiTest extends TestCase
         $response = $this->getJson('/api/game/rules');
 
         $response->assertOk()
-            ->assertJsonPath('data.rules_version', '4.1.0')
+            ->assertJsonPath('data.rules_version', '4.2.0')
             ->assertJsonPath('data.features.auth', true)
             ->assertJsonPath('data.features.pve', true)
             ->assertJsonPath('data.features.evolution_execution', false)

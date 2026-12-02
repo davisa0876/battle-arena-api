@@ -100,6 +100,16 @@ class PokeApiCombatMapperTest extends TestCase
                         ],
                     ],
                 ],
+                [
+                    'move' => ['name' => 'thunder-punch', 'url' => 'https://pokeapi.co/api/v2/move/9/'],
+                    'version_group_details' => [
+                        [
+                            'level_learned_at' => 0,
+                            'move_learn_method' => ['name' => 'machine'],
+                            'version_group' => ['name' => 'scarlet-violet'],
+                        ],
+                    ],
+                ],
             ],
         ], 'scarlet-violet');
 
@@ -111,6 +121,7 @@ class PokeApiCombatMapperTest extends TestCase
         $this->assertSame(1, $bySlug['tackle']->learnLevel);
         $this->assertArrayHasKey('growl', $bySlug->all());
         $this->assertArrayNotHasKey('ember', $bySlug->all());
+        $this->assertArrayNotHasKey('thunder-punch', $bySlug->all());
     }
 
     #[Test]
