@@ -82,7 +82,11 @@ class OpenApiDocsTest extends TestCase
         $document = $this->getJson('/api/swagger.json')->assertOk()->json();
         $this->assertSame(
             [['sanctum' => []]],
-            $document['paths']['/api/pve/battles']['get']['security'] ?? null,
+            $document['paths']['/api/pve/battles']['post']['security'] ?? null,
+        );
+        $this->assertSame(
+            [['sanctum' => []]],
+            $document['paths']['/api/pve/battles/{battle}']['get']['security'] ?? null,
         );
     }
 }
