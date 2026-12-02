@@ -42,6 +42,7 @@ MD
 
         $docsPath = (string) config('l5-swagger.defaults.paths.docs', base_path('storage/api-docs'));
         File::ensureDirectoryExists($docsPath);
+        File::ensureDirectoryExists(base_path('docs'));
 
         $json = json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
         File::put($docsPath.'/api-docs.json', $json."\n");

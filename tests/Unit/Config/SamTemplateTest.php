@@ -68,7 +68,8 @@ class SamTemplateTest extends TestCase
         $this->assertSame('false', $env['APP_DEBUG']);
         $this->assertSame('false', $env['GAME_FEATURE_PVP']);
         $this->assertSame('false', $env['PVP_TURN_TIMEOUT_ENABLED']);
-        $this->assertSame('false', $env['API_DOCS_ENABLED']);
+        $this->assertSame('true', $env['API_DOCS_ENABLED']);
+        $this->assertSame('false', $env['L5_SWAGGER_GENERATE_ALWAYS']);
         $this->assertSame('predis', $env['REDIS_CLIENT']);
         $this->assertSame('0', $env['REDIS_DB']);
         $this->assertSame('0', $env['REDIS_CACHE_DB']);
@@ -87,6 +88,9 @@ class SamTemplateTest extends TestCase
         $this->assertSame('!Ref PublicWebSocketUrl', $this->flatten($api['PUBLIC_WS_URL']));
         $this->assertSame('!Ref RealtimeFunctionName', $this->flatten($api['PVP_REALTIME_LAMBDA_FUNCTION']));
         $this->assertSame('!Ref AssetsBucketName', $this->flatten($api['AWS_BUCKET']));
+        $this->assertSame('!Ref OpenApiServerUrl', $this->flatten($api['OPENAPI_SERVER_URL']));
+        $this->assertSame('!Ref OpenApiServerUrl', $this->flatten($api['L5_SWAGGER_CONST_HOST']));
+        $this->assertArrayHasKey('OpenApiServerUrl', $this->template['Parameters']);
         $this->assertArrayNotHasKey('AWS_ACCESS_KEY_ID', $api);
         $this->assertArrayNotHasKey('AWS_SECRET_ACCESS_KEY', $api);
         $this->assertArrayNotHasKey('AWS_ENDPOINT', $api);

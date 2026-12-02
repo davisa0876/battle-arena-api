@@ -123,11 +123,13 @@
 <script src="{{ l5_swagger_asset($documentation, 'swagger-ui-standalone-preset.js') }}"></script>
 <script>
     window.onload = function() {
-        const urls = [];
-
-        @foreach($urlsToDocs as $title => $url)
-            urls.push({name: @json($title), url: @json($url)});
-        @endforeach
+        // Always load the build-packaged contract via /api/swagger.json so the
+        // OpenAPI "servers" entry is the production HTTP API URL (not localhost
+        // baked into storage/api-docs and not the CloudFront frontend origin).
+        const urls = [{
+            name: @json($documentationTitle),
+            url: @json(url('/api/swagger.json')),
+        }];
 
         // Build a system
         const ui = SwaggerUIBundle({

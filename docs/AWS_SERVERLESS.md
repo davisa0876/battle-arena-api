@@ -30,7 +30,8 @@ Plan: `battle-arena-infra/docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md`. Owner checklis
 | `console` | Bref console, manual | 300 s | same four | logs, SSM (those four) |
 | `migrate` | Bref console, manual | 300 s | **migrator DB URL only** | logs, SSM (that one) |
 
-- No schedule. PvP, turn timeouts and API docs are `false`.
+- No schedule. PvP and turn timeouts stay `false`. `API_DOCS_ENABLED=true` (Swagger UI + `/api/swagger.json`); `APP_DEBUG` stays `false`.
+- OpenAPI is generated at package build (`openapi:sync`); Swagger Try-it-out uses `OPENAPI_SERVER_URL` = HTTP API execute-api origin (not CloudFront).
 - Log retention 7 days. API Gateway access logs off.
 - Secrets are `bref-ssm:` at cold start only.
 - Config is **not** `config:cache`d.
@@ -39,7 +40,7 @@ Plan: `battle-arena-infra/docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md`. Owner checklis
 
 SSM **names**: `AppKeyParameterName`, `DatabaseAppUrlParameterName`, `DatabaseMigratorUrlParameterName`, `RedisApiUrlParameterName`, `ResendApiKeyParameterName`.
 
-Non-secret: `AssetsBucketName`, `RealtimeFunctionName`, `AppUrl`, `FrontendOrigins`, `PublicWebSocketUrl`, `MailFromAddress`, `SanctumStatefulDomains`, `SessionDomain` (optional).
+Non-secret: `AssetsBucketName`, `RealtimeFunctionName`, `AppUrl`, `FrontendOrigins`, `PublicWebSocketUrl`, `OpenApiServerUrl` (HTTP API `HttpApiUrl` origin), `MailFromAddress`, `SanctumStatefulDomains`, `SessionDomain` (optional).
 
 ## Build and validate (no AWS credentials)
 

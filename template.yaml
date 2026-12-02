@@ -59,6 +59,10 @@ Parameters:
     Type: String
     AllowedPattern: '^wss://.+'
     Description: WebSocket URL returned to clients with realtime tickets.
+  OpenApiServerUrl:
+    Type: String
+    AllowedPattern: '^https://.+'
+    Description: HTTP API execute-api origin for Swagger Try-it-out (stack HttpApiUrl, no path/trailing slash). Not CloudFront.
   MailFromAddress:
     Type: String
     AllowedPattern: '^[^\s@]+@[^\s@]+\.[^\s@]+$'
@@ -98,7 +102,9 @@ Globals:
         MAIL_MAILER: resend
         GAME_FEATURE_PVP: 'false'
         PVP_TURN_TIMEOUT_ENABLED: 'false'
-        API_DOCS_ENABLED: 'false'
+        # Docs UI + /api/swagger.json are public read-only; protected API routes keep Sanctum.
+        API_DOCS_ENABLED: 'true'
+        L5_SWAGGER_GENERATE_ALWAYS: 'false'
         TELESCOPE_ENABLED: 'false'
 
 Resources:
@@ -236,6 +242,10 @@ Resources:
           PUBLIC_WS_URL: !Ref PublicWebSocketUrl
           PVP_REALTIME_LAMBDA_FUNCTION: !Ref RealtimeFunctionName
           AWS_BUCKET: !Ref AssetsBucketName
+          # Swagger Try-it-out must target the HTTP API origin, not CloudFront/APP_URL.
+          # Passed as a parameter to avoid a circular dependency with HttpApi ↔ ApiFunction.
+          OPENAPI_SERVER_URL: !Ref OpenApiServerUrl
+          L5_SWAGGER_CONST_HOST: !Ref OpenApiServerUrl
           # No AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_ENDPOINT: use the execution role.
           DB_OMIT_SEARCH_PATH: 'true'
           MAIL_FROM_ADDRESS: !Ref MailFromAddress
