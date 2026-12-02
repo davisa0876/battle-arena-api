@@ -38,8 +38,9 @@ Distinguish **deployed resources** from **integrations that have not passed prod
 | `scripts/run-build-lambda-docker.sh` | optional Docker host helper |
 | `scripts/run-aws-migrations.sh` / `invoke-bref-console.sh` | Fail CI on `FunctionError` / Artisan exit |
 | `scripts/validate-sam-parameter-overrides.sh` | Deploy override sanity |
-| `.github/workflows/ci.yml` | includes `lambda-artifact` job |
-| `.github/workflows/deploy-aws.yml` | OIDC `sam deploy` from `main` (`workflow_dispatch`) |
+| `scripts/post-deploy-smoke.sh` | post-deploy HTTP smoke against `HttpApiUrl` |
+| `.github/workflows/ci.yml` | includes `lambda-artifact` job (gates auto-deploy) |
+| `.github/workflows/deploy-aws.yml` | auto-deploy after successful CI on `main` + manual `workflow_dispatch` |
 | `.github/workflows/migrate-aws.yml` | manual migrate Lambda |
 | `.github/workflows/init-production-data.yml` | manual national catalog + learnsets |
 | `php/conf.d/battle-arena.ini` | enables `intl` in the Bref runtime |
@@ -77,12 +78,17 @@ sam validate --lint
 
 Budgets (defaults): unzipped ≤ 200 MB, zip ≤ 60 MB.
 
-## Deploy (owner-approved only)
+## Deploy (CI/CD)
+
+**Automatic:** after the **CI** workflow succeeds on a **push** to `main`, `Deploy API to AWS` runs for that exact commit (`workflow_run.head_sha`). Outdated CI completions are skipped when `main` has moved. Pull requests never deploy. Concurrent deploys are serialized (`deploy-aws-api`). Migrations are **not** run on auto-deploy.
+
+**Manual:** Actions → **Deploy API to AWS** (`workflow_dispatch` on `main`) still works. Optional **run_migrations** checkbox only applies to manual runs (prefer dedicated `migrate-aws.yml`).
 
 1. Realtime already deployed (`battle-arena-realtime-realtime` + `wss://3sz6nrg8e9…/prod`).
 2. Set `AWS_API_DEPLOY_ROLE_ARN` + `AWS_API_SAM_PARAMETER_OVERRIDES` (see `API_PRODUCTION_DEPLOY.md`).
-3. Actions → **Deploy API to AWS** (`workflow_dispatch`; optional migrations checkbox — prefer dedicated migrate workflow). Capabilities: `CAPABILITY_IAM` + `CAPABILITY_AUTO_EXPAND`.
-4. Migrate → (optional Redis purge) → catalog init → execute-api smoke → CloudFront CP-08.
+3. Merge to `main` (CI must be green) **or** dispatch deploy manually.
+4. Capabilities: `CAPABILITY_IAM` + `CAPABILITY_AUTO_EXPAND`. Post-deploy smoke hits `{HttpApiUrl}/api/health`, documentation, and swagger.json.
+5. Migrate → (optional Redis purge) → catalog init → execute-api smoke → CloudFront CP-08.
 
 ## HTTP / CloudFront (CP-08)
 

@@ -72,11 +72,13 @@ repo:davisa0876@136485069/battle-arena-api@1469337017:ref:refs/heads/main
 
 Audience: `sts.amazonaws.com`. Do **not** attach a GitHub Actions `environment:` to deploy jobs without updating that `sub`.
 
+After variables are set, a green **CI** run on a **push** to `main` auto-deploys that commit (see `.cursor/rules/90-aws-cicd.mdc`). Pull requests never deploy. Manual **Actions → Deploy API to AWS** remains available; **run_migrations** is manual-only (prefer dedicated **Migrate API database**).
+
 ## Exact order of operations
 
 1. Realtime stack live (done).
 2. Confirm GitHub variables + SSM SecureString **names** (APP_KEY, app DB, migrator DB, Redis API, Resend).
-3. Actions → **Deploy API to AWS** on `main` (`CAPABILITY_IAM` + `CAPABILITY_AUTO_EXPAND`). Prefer **not** checking migrate on deploy.
+3. Deploy API on `main` via green CI auto-deploy **or** Actions → **Deploy API to AWS** (`CAPABILITY_IAM` + `CAPABILITY_AUTO_EXPAND`). Prefer **not** checking migrate on deploy.
 4. Actions → **Migrate API database (AWS)** (`migrate-aws.yml`). Shared concurrency `migrate-aws-api`.
 5. If Redis was polluted by legacy `pokeapi:*` keys: owner-approved `cache:purge-pokeapi` dry-run then `--execute` (see [`PRODUCTION_MIGRATE_AND_INIT.md`](./PRODUCTION_MIGRATE_AND_INIT.md)).
 6. Actions → **Init production catalog data (AWS)** until `BA_STATUS=COMPLETE` for creatures + learnsets + validate.
@@ -146,11 +148,22 @@ After deploy, verify:
 | `Migration table not found` on first migrate | Empty DB | Expected; `run-aws-migrations.sh` continues then re-checks status |
 | Catalog `BA_STATUS=FAILED` mid-batch | Infra/provider error | Checkpoints preserved; fix cause; re-run init (idempotent). Transient failures must not permanently skip creatures |
 
+## CI/CD behaviour
+
+| Trigger | Deploys? | Migrations |
+|---|---|---|
+| Push to `main` + CI success | Yes (exact CI SHA; skips if `main` moved) | No |
+| Pull request CI | No | No |
+| Feature branch | No | No |
+| `workflow_dispatch` on `main` | Yes | Only if **run_migrations** checked |
+
+Post-deploy: `scripts/post-deploy-smoke.sh` against stack `HttpApiUrl` (`/api/health`, `/api/documentation`, `/api/swagger.json`, JSON 404 envelope).
+
 ## Deploy checklist
 
 1. Set the two GitHub variables (include `OpenApiServerUrl`).
 2. Confirm APP_KEY + Resend (+ Neon/Redis) parameters exist as SecureStrings.
-3. `sam validate --lint` / CI green on `main`.
-4. Actions → **Deploy API to AWS**.
-5. Actions → **Migrate API database (AWS)** then Redis purge if needed then **Init production catalog data (AWS)** — [`PRODUCTION_MIGRATE_AND_INIT.md`](./PRODUCTION_MIGRATE_AND_INIT.md).
+3. Merge to `main` with green CI (auto-deploy) **or** Actions → **Deploy API to AWS** manually.
+4. Confirm post-deploy smoke passed; note `HttpApiUrl`.
+5. Actions → **Migrate API database (AWS)** then Redis purge if needed then **Init production catalog data (AWS)** — [`PRODUCTION_MIGRATE_AND_INIT.md`](./PRODUCTION_MIGRATE_AND_INIT.md). Prefer dedicated migrate over the deploy checkbox.
 6. Smoke execute-api health + catalog; only then CP-08 CloudFront.
