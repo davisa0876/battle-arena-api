@@ -38,6 +38,15 @@ build_env() {
   env APP_ENV=production PRODUCTION_RUNTIME_GUARD=false APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" "$@"
 }
 build_env php artisan package:discover
+
+# Generate OpenAPI for L5-Swagger UI at build time (no runtime annotation scan / write).
+mkdir -p docs storage/api-docs
+build_env php artisan openapi:sync
+test -f storage/api-docs/api-docs.json
+test -f storage/api-docs/api-docs.yaml
+test -f vendor/swagger-api/swagger-ui/dist/swagger-ui.css
+test -f vendor/swagger-api/swagger-ui/dist/swagger-ui-bundle.js
+
 build_env php artisan route:cache
 build_env php artisan event:cache
 rm -f bootstrap/cache/config.php

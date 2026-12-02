@@ -20,6 +20,7 @@ required=(
   AppUrl
   FrontendOrigins
   PublicWebSocketUrl
+  OpenApiServerUrl
   MailFromAddress
   SanctumStatefulDomains
 )
@@ -59,6 +60,12 @@ for token in $PARAMS; do
         AppUrl|FrontendOrigins)
           if [[ ! "$value" =~ ^https:// ]]; then
             echo "$key must be an https:// URL (or comma-separated https origins)." >&2
+            exit 1
+          fi
+          ;;
+        OpenApiServerUrl)
+          if [[ ! "$value" =~ ^https://[a-z0-9.-]+\.execute-api\.[a-z0-9-]+\.amazonaws\.com$ ]]; then
+            echo "OpenApiServerUrl must be an https://…execute-api…amazonaws.com origin (no path)." >&2
             exit 1
           fi
           ;;

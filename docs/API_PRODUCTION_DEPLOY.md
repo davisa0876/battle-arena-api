@@ -21,10 +21,10 @@ The SAM `ApiRole` already grants `lambda:InvokeFunction` on `function:${Realtime
 | `AWS_API_SAM_PARAMETER_OVERRIDES` | Single line of `Key=Value` pairs (**no spaces inside values**). Template: |
 
 ```text
-AppKeyParameterName=/YOUR/APP_KEY_PARAM DatabaseAppUrlParameterName=/YOUR/APP_DB_PARAM DatabaseMigratorUrlParameterName=/YOUR/MIGRATOR_DB_PARAM RedisApiUrlParameterName=/YOUR/API_REDIS_PARAM ResendApiKeyParameterName=/YOUR/RESEND_PARAM AssetsBucketName=YOUR_PRIVATE_PROFILES_BUCKET RealtimeFunctionName=battle-arena-realtime-realtime AppUrl=https://d1khw7zf8fdoya.cloudfront.net FrontendOrigins=https://d1khw7zf8fdoya.cloudfront.net PublicWebSocketUrl=wss://3sz6nrg8e9.execute-api.us-east-1.amazonaws.com/prod MailFromAddress=YOUR_VERIFIED_RESEND_FROM SanctumStatefulDomains=d1khw7zf8fdoya.cloudfront.net SessionDomain=
+AppKeyParameterName=/YOUR/APP_KEY_PARAM DatabaseAppUrlParameterName=/YOUR/APP_DB_PARAM DatabaseMigratorUrlParameterName=/YOUR/MIGRATOR_DB_PARAM RedisApiUrlParameterName=/YOUR/API_REDIS_PARAM ResendApiKeyParameterName=/YOUR/RESEND_PARAM AssetsBucketName=YOUR_PRIVATE_PROFILES_BUCKET RealtimeFunctionName=battle-arena-realtime-realtime AppUrl=https://d1khw7zf8fdoya.cloudfront.net FrontendOrigins=https://d1khw7zf8fdoya.cloudfront.net PublicWebSocketUrl=wss://3sz6nrg8e9.execute-api.us-east-1.amazonaws.com/prod OpenApiServerUrl=https://YOUR_HTTP_API_ID.execute-api.us-east-1.amazonaws.com MailFromAddress=YOUR_VERIFIED_RESEND_FROM SanctumStatefulDomains=d1khw7zf8fdoya.cloudfront.net SessionDomain=
 ```
 
-Replace only the `YOUR_*` placeholders and confirm SSM **names** in Parameter Store. Keep CloudFront host and realtime URL/function as above for same-origin cookie auth (CP-08 path routing).
+Replace only the `YOUR_*` placeholders and confirm SSM **names** in Parameter Store. Keep CloudFront host and realtime URL/function as above for same-origin cookie auth (CP-08 path routing). `OpenApiServerUrl` must be the stack **`HttpApiUrl` origin** (execute-api, no path) — not CloudFront — so Swagger Try-it-out hits the API Gateway URL.
 
 Validate locally (values not printed by the script beyond pass/fail):
 
@@ -65,4 +65,5 @@ SAM_PARAMS='…paste overrides…' bash scripts/validate-sam-parameter-overrides
 3. `sam validate --lint` / CI green on `main`.
 4. Actions → **Deploy API to AWS** (optional **run_migrations** once).
 5. Note `HttpApiUrl` output; smoke `GET {HttpApiUrl}/api/health`.
-6. Wire CloudFront `/api*` + `/sanctum*` to that origin (CP-08); re-check cookie login.
+6. Confirm Swagger: `GET {HttpApiUrl}/api/documentation` and `GET {HttpApiUrl}/api/swagger.json` (set `OpenApiServerUrl` to that origin).
+7. Wire CloudFront `/api*` + `/sanctum*` to that origin (CP-08); re-check cookie login.
