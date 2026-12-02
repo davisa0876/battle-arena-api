@@ -14,7 +14,7 @@ return [
     |
     */
 
-    'rules_version' => '4.1.0',
+    'rules_version' => '4.2.0',
 
     /*
     |--------------------------------------------------------------------------
@@ -23,7 +23,7 @@ return [
     |
     | Arithmetic curve:
     |   xp_to_next_level(level) = xp_increment_per_level * level
-    |   total_xp_for_level(L)   = 50 * (L - 1) * L
+    |   total_xp_for_level(L)   = 25 * (L - 1) * L
     |
     | Trainer level is account progression. It is NOT creature evolution_stage
     | and NOT owned-creature level.
@@ -33,9 +33,9 @@ return [
     'progression' => [
         'starting_level' => 1,
         'starting_xp' => 0,
-        'xp_increment_per_level' => 100,
+        'xp_increment_per_level' => 50,
         'max_level' => 100,
-        'formula' => 'xp_to_next = xp_increment_per_level * current_level; total_xp_for_level(L) = 50 * (L - 1) * L',
+        'formula' => 'xp_to_next = xp_increment_per_level * current_level; total_xp_for_level(L) = 25 * (L - 1) * L',
         'curve_sample_levels' => 20,
     ],
 

@@ -325,7 +325,7 @@ docker compose exec api php artisan creatures:import      # starters need the ca
 docker compose exec api php artisan trainer:award-xp misty 250 --source=dev --key=my-key
 ```
 
-XP needed to advance from `level` to `level + 1` is `ceil(100 * 1.5 ^ (level - 1))` (100, 150, 225, 338, ...). Starters are limited to the stage-1 slugs in `config/game.php` and must be base forms in the catalog.
+XP needed to advance from `level` to `level + 1` is `xp_increment_per_level * level` (50, 100, 150, 200, ... with the current increment of 50). Starters are limited to the stage-1 slugs in `config/game.php` and must be base forms in the catalog.
 
 ## PvP master switch
 

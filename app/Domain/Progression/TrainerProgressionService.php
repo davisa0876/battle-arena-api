@@ -15,7 +15,7 @@ use InvalidArgumentException;
  *
  * Arithmetic progression (config-driven):
  *   xp_to_next(level)     = xp_increment_per_level * level
- *   total_xp_for_level(L) = 50 * (L - 1) * L
+ *   total_xp_for_level(L) = 25 * (L - 1) * L  (when increment is 50)
  *
  * Trainer level is account progression — not evolution_stage and not owned-creature level.
  * There is intentionally no public HTTP entry point that grants XP.
@@ -34,7 +34,7 @@ class TrainerProgressionService
 
     public function xpIncrementPerLevel(): int
     {
-        return max(1, (int) $this->config->get('game.progression.xp_increment_per_level', 100));
+        return max(1, (int) $this->config->get('game.progression.xp_increment_per_level', 50));
     }
 
     /**
@@ -51,7 +51,7 @@ class TrainerProgressionService
 
     /**
      * Cumulative XP required to REACH `$level` from level 1.
-     * Closed form: 50 * (L - 1) * L when increment is 100.
+     * Closed form: 25 * (L - 1) * L when increment is 50.
      */
     public function totalXpForLevel(int $level): int
     {

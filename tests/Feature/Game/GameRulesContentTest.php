@@ -24,11 +24,11 @@ class GameRulesContentTest extends TestCase
     {
         $response = $this->getJson('/api/game/rules')->assertOk();
 
-        $response->assertJsonPath('data.progression.xp_increment_per_level', 100)
+        $response->assertJsonPath('data.progression.xp_increment_per_level', 50)
             ->assertJsonPath('data.progression.xp_growth', null)
-            ->assertJsonPath('data.progression.curve.1.xp_to_advance', 200)
-            ->assertJsonPath('data.progression.curve.2.xp_to_advance', 300)
-            ->assertJsonPath('data.progression.curve.2.total_xp_required', 300)
+            ->assertJsonPath('data.progression.curve.1.xp_to_advance', 100)
+            ->assertJsonPath('data.progression.curve.2.xp_to_advance', 150)
+            ->assertJsonPath('data.progression.curve.2.total_xp_required', 150)
             ->assertJsonCount(20, 'data.progression.curve')
             ->assertJsonPath('data.selection.samples.9.stage_1_allowance', 10)
             ->assertJsonPath('data.selection.samples.9.stage_2_allowance', 1)

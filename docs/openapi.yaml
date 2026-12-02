@@ -1762,7 +1762,7 @@ components:
       properties:
         rules_version:
           type: string
-          example: 3.0.0
+          example: 4.2.0
         features:
           type: object
           additionalProperties:
@@ -1772,12 +1772,20 @@ components:
           properties:
             xp_base:
               type: integer
+              description: 'Deprecated alias of xp_increment_per_level'
+              example: 50
+            xp_increment_per_level:
+              type: integer
+              example: 50
             xp_growth:
               type: number
+              nullable: true
             max_level:
               type: integer
+              example: 100
             formula:
               type: string
+              example: 'xp_to_next = xp_increment_per_level * current_level; total_xp_for_level(L) = 25 * (L - 1) * L'
             curve:
               type: array
               items:

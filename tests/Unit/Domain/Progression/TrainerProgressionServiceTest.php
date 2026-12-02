@@ -23,23 +23,23 @@ class TrainerProgressionServiceTest extends TestCase
 
     public function test_xp_to_advance_is_arithmetic(): void
     {
-        $this->assertSame(100, $this->service->xpToAdvance(1));
-        $this->assertSame(200, $this->service->xpToAdvance(2));
-        $this->assertSame(300, $this->service->xpToAdvance(3));
-        $this->assertSame(400, $this->service->xpToAdvance(4));
-        $this->assertSame(500, $this->service->xpToAdvance(5));
+        $this->assertSame(50, $this->service->xpToAdvance(1));
+        $this->assertSame(100, $this->service->xpToAdvance(2));
+        $this->assertSame(150, $this->service->xpToAdvance(3));
+        $this->assertSame(200, $this->service->xpToAdvance(4));
+        $this->assertSame(250, $this->service->xpToAdvance(5));
     }
 
     public function test_total_xp_for_level_closed_form(): void
     {
         $this->assertSame(0, $this->service->totalXpForLevel(1));
-        $this->assertSame(100, $this->service->totalXpForLevel(2));
-        $this->assertSame(300, $this->service->totalXpForLevel(3));
-        $this->assertSame(600, $this->service->totalXpForLevel(4));
-        $this->assertSame(1000, $this->service->totalXpForLevel(5));
-        $this->assertSame(1500, $this->service->totalXpForLevel(6));
-        $this->assertSame(4500, $this->service->totalXpForLevel(10));
-        $this->assertSame(19000, $this->service->totalXpForLevel(20));
+        $this->assertSame(50, $this->service->totalXpForLevel(2));
+        $this->assertSame(150, $this->service->totalXpForLevel(3));
+        $this->assertSame(300, $this->service->totalXpForLevel(4));
+        $this->assertSame(500, $this->service->totalXpForLevel(5));
+        $this->assertSame(750, $this->service->totalXpForLevel(6));
+        $this->assertSame(2250, $this->service->totalXpForLevel(10));
+        $this->assertSame(9500, $this->service->totalXpForLevel(20));
     }
 
     #[DataProvider('levelForXpProvider')]
@@ -55,15 +55,15 @@ class TrainerProgressionServiceTest extends TestCase
     {
         return [
             '0' => [0, 1],
-            '99' => [99, 1],
-            '100' => [100, 2],
-            '299' => [299, 2],
-            '300' => [300, 3],
-            '600' => [600, 4],
-            '1000' => [1000, 5],
-            '1500' => [1500, 6],
-            '4500' => [4500, 10],
-            '19000' => [19000, 20],
+            '49' => [49, 1],
+            '50' => [50, 2],
+            '149' => [149, 2],
+            '150' => [150, 3],
+            '300' => [300, 4],
+            '500' => [500, 5],
+            '750' => [750, 6],
+            '2250' => [2250, 10],
+            '9500' => [9500, 20],
         ];
     }
 
@@ -71,14 +71,14 @@ class TrainerProgressionServiceTest extends TestCase
     {
         $user = User::factory()->withPlayer()->create();
 
-        $single = $this->service->awardXp($user, 100, 'test', 'a', 'xp-single');
+        $single = $this->service->awardXp($user, 50, 'test', 'a', 'xp-single');
         $this->assertSame(2, $single->progress->level);
-        $this->assertSame(100, $single->progress->total_xp);
+        $this->assertSame(50, $single->progress->total_xp);
         $this->assertSame(1, $single->levelsGained);
 
-        $multi = $this->service->awardXp($user, 200, 'test', 'b', 'xp-multi');
+        $multi = $this->service->awardXp($user, 100, 'test', 'b', 'xp-multi');
         $this->assertSame(3, $multi->progress->level);
-        $this->assertSame(300, $multi->progress->total_xp);
+        $this->assertSame(150, $multi->progress->total_xp);
         $this->assertSame(1, $multi->levelsGained);
     }
 
@@ -111,7 +111,7 @@ class TrainerProgressionServiceTest extends TestCase
         $this->assertSame(1, $snapshot->level);
         $this->assertSame(0, $snapshot->totalXp);
         $this->assertSame(0, $snapshot->xpIntoLevel);
-        $this->assertSame(100, $snapshot->xpForNextLevel);
+        $this->assertSame(50, $snapshot->xpForNextLevel);
         $this->assertSame(0.0, $snapshot->progressPercent);
     }
 }
