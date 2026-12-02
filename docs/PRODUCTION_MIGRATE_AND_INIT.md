@@ -36,10 +36,10 @@ Actions → **Migrate API database (AWS)** on `main`.
 
 1. Assumes OIDC role.
 2. Resolves `MigrateFunctionName` (dedicated Neon migrator credentials only).
-3. `migrate:status` via `scripts/run-aws-migrations.sh` — **“Migration table not found” is allowed** on a fresh DB.
+3. `migrate:status` via `scripts/run-aws-migrations.sh` — **“Migration table not found” is allowed** on a fresh DB (no Composer `vendor/` on the runner; helpers use `require_once` / plain PHP only).
 4. `migrate --force --no-interaction` (unless “status only”).
 5. `migrate:status` again (must succeed; missing table is **not** allowed after migrate).
-6. Fails the job on connection/permission/Lambda/`FunctionError`/non-zero Artisan exit.
+6. Fails the job on connection/permission/Lambda/`FunctionError`/non-zero Artisan exit. Expected empty-DB FunctionErrors do not emit `::error::` annotations.
 
 Concurrency group: `migrate-aws-api` (shared with the optional post-deploy migrate job — no overlapping migrates).
 

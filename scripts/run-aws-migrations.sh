@@ -5,18 +5,33 @@
 # database and is not a failure. The *after* status check must succeed.
 #
 # Env:
-#   FUNCTION_NAME  — migrate Lambda name (required)
-#   SKIP_MIGRATE   — if "true"/"1", only run status (before); still allows missing table
+#   FUNCTION_NAME          — migrate Lambda name (required)
+#   SKIP_MIGRATE           — if "true"/"1", only run status (before); still allows missing table
+#   INVOKE_BREF_CONSOLE    — optional path to invoke helper (for tests)
 set -euo pipefail
 
 FUNCTION_NAME="${FUNCTION_NAME:-}"
 SKIP_MIGRATE="${SKIP_MIGRATE:-false}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+INVOKE_BREF_CONSOLE="${INVOKE_BREF_CONSOLE:-$ROOT/scripts/invoke-bref-console.sh}"
 
 if [ -z "$FUNCTION_NAME" ]; then
   echo "FUNCTION_NAME is required." >&2
   exit 1
 fi
+
+replay_captured() {
+  local out_file="$1"
+  local strip_error_annotations="${2:-0}"
+  if [ "$strip_error_annotations" = "1" ]; then
+    # Expected empty-DB path: never surface ::error:: annotations from the invoke helper.
+    sed '/^::error::/d' "${out_file}.stdout"
+    sed '/^::error::/d' "${out_file}.stderr" >&2
+  else
+    cat "${out_file}.stdout"
+    cat "${out_file}.stderr" >&2
+  fi
+}
 
 invoke_status() {
   local phase="$1"
@@ -28,14 +43,12 @@ invoke_status() {
   FUNCTION_NAME="$FUNCTION_NAME" \
     CLI='migrate:status --no-interaction' \
     OUT_FILE="$out_file" \
-    bash "$ROOT/scripts/invoke-bref-console.sh" >"${out_file}.stdout" 2>"${out_file}.stderr"
+    bash "$INVOKE_BREF_CONSOLE" >"${out_file}.stdout" 2>"${out_file}.stderr"
   rc=$?
   set -e
 
-  cat "${out_file}.stdout"
-  cat "${out_file}.stderr" >&2
-
   if [ "$rc" -eq 0 ]; then
+    replay_captured "$out_file" 0
     rm -f "$out_file" "${out_file}.stdout" "${out_file}.stderr"
     return 0
   fi
@@ -50,11 +63,13 @@ invoke_status() {
   } >"${out_file}.combined"
 
   if [ "$allow_missing" = "1" ] && php "$ROOT/scripts/is-missing-migration-table.php" "${out_file}.combined"; then
+    replay_captured "$out_file" 1
     echo "NOTE: Migration table not found during ${phase} status — empty database; continuing."
     rm -f "$out_file" "${out_file}.stdout" "${out_file}.stderr" "${out_file}.combined"
     return 0
   fi
 
+  replay_captured "$out_file" 0
   echo "::error::migrate:status failed during ${phase} check." >&2
   rm -f "$out_file" "${out_file}.stdout" "${out_file}.stderr" "${out_file}.combined"
   return "$rc"
@@ -71,7 +86,7 @@ case "${SKIP_MIGRATE}" in
 esac
 
 echo "=== migrate --force --no-interaction ==="
-FUNCTION_NAME="$FUNCTION_NAME" CLI='migrate --force --no-interaction' bash "$ROOT/scripts/invoke-bref-console.sh"
+FUNCTION_NAME="$FUNCTION_NAME" CLI='migrate --force --no-interaction' bash "$INVOKE_BREF_CONSOLE"
 
 echo "=== migrate:status (after) ==="
 # After migrate, the repository table must exist; do not allow "table not found".
