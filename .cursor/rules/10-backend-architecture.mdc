@@ -12,6 +12,7 @@ alwaysApply: false
 - Infrastructure owns PokéAPI HTTP, mapping, retries, trusted URL checks.
 - Do not add Repository wrappers that only proxy Eloquent.
 - Prefer constructor DI over facades inside new application services.
+- Prefer backed string enums for domain/application statuses and keys (see `15-php-enums.mdc`).
 
 ```php
 // ❌ BAD in controller

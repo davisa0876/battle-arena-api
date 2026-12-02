@@ -1,0 +1,14 @@
+---
+description: External API caching and Redis capacity safety
+alwaysApply: true
+---
+
+# External API cache & Redis capacity
+
+- Never persist unbounded or bulk third-party HTTP payloads (e.g. PokéAPI JSON) into shared production Redis (Upstash). Prefer process-local / `array` stores for import-time HTTP caches.
+- Every cache write must declare: **owner** (which subsystem), **key namespace/prefix**, **explicit TTL**, and whether it is safe under Upstash’s free-tier storage quota (~250 MB observed).
+- Runtime Redis is for sessions, rate limits, auth tickets, and small application cache entries — not temporary catalog-import scratch that can grow with national dex size.
+- Production Redis cleanup must be **targeted** (prefix SCAN + bounded UNLINK/DEL). Forbidden: `FLUSHDB`, `FLUSHALL`, unrestricted `php artisan cache:clear`.
+- Catalog/combat imports must stay **idempotent and resumable** (PostgreSQL checkpoints). Do not permanently skip creatures for transient Redis/Neon/provider capacity errors.
+- Keep local Docker Compose compatible: same Artisan commands and cache-store env defaults that work without AWS.
+- See `docs/PRODUCTION_MIGRATE_AND_INIT.md` and `.cursor/rules/91-aws-migrate-init.mdc`.

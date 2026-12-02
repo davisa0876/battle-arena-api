@@ -9,7 +9,7 @@ Specifications and implementation prompt for the Laravel-authoritative two-human
 
 ## Local environment
 
-How to run the project is documented in `battle-arena-infra/README.md`; the AWS migration state is in `battle-arena-infra/docs/AWS_MIGRATION_CHECKPOINT.md`. Older phase specs in this folder describe the environment as it was when they were written.
+How to run the project is documented in `battle-arena-infra/README.md`. Production AWS resume state: `battle-arena-infra/docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md`. Local Compose parity history: `battle-arena-infra/docs/AWS_MIGRATION_CHECKPOINT.md`. Deploy/migrate/init runbooks: `AWS_SERVERLESS.md`, `API_PRODUCTION_DEPLOY.md`, `PRODUCTION_MIGRATE_AND_INIT.md`. Older phase specs in this folder describe the environment as it was when they were written.
 
 ## Related
 

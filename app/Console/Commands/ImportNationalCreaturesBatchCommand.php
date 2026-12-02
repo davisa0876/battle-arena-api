@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Application\Catalog\CatalogImportProgressService;
+use App\Application\Catalog\Enums\BatchWorkflowStatus;
 use App\Application\Catalog\ProductionCatalogBootstrapService;
-use App\Domain\Catalog\Models\CatalogImportCheckpoint;
+use App\Domain\Catalog\Enums\CatalogImportCheckpointKey;
+use App\Domain\Catalog\Enums\CatalogImportStatus;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -23,7 +25,7 @@ final class ImportNationalCreaturesBatchCommand extends Command
         CatalogImportProgressService $progress,
     ): int {
         if ($this->option('reset-checkpoint')) {
-            $progress->reset(CatalogImportCheckpoint::KEY_CREATURES_NATIONAL);
+            $progress->reset(CatalogImportCheckpointKey::CreaturesNational);
             $this->warn('Cleared creatures.national checkpoint.');
         }
 
@@ -33,17 +35,21 @@ final class ImportNationalCreaturesBatchCommand extends Command
                 resolveEvolutionsWhenComplete: true,
             );
         } catch (Throwable $exception) {
+            $existing = $progress->get(CatalogImportCheckpointKey::CreaturesNational);
             $progress->remember(
-                CatalogImportCheckpoint::KEY_CREATURES_NATIONAL,
-                CatalogImportCheckpoint::STATUS_FAILED,
-                0,
-                0,
-                0,
+                CatalogImportCheckpointKey::CreaturesNational,
+                CatalogImportStatus::Failed,
+                (int) ($existing?->total_expected ?? 0),
+                (int) ($existing?->present_count ?? 0),
+                (int) ($existing?->missing_count ?? 0),
                 lastError: $exception->getMessage(),
-                meta: ['phase' => 'creatures'],
+                meta: array_merge(
+                    is_array($existing?->meta) ? $existing->meta : [],
+                    ['phase' => 'creatures'],
+                ),
             );
             $this->error($exception->getMessage());
-            $this->line('BA_STATUS=FAILED');
+            $this->line(BatchWorkflowStatus::Failed->toBaStatusLine());
 
             return self::FAILURE;
         }
@@ -66,7 +72,8 @@ final class ImportNationalCreaturesBatchCommand extends Command
             $this->warn($error);
         }
 
-        $this->line('BA_STATUS='.strtoupper($result['status']));
+        $status = BatchWorkflowStatus::from($result['status']);
+        $this->line($status->toBaStatusLine());
 
         return self::SUCCESS;
     }
