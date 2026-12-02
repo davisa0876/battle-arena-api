@@ -1,6 +1,8 @@
 # Serverless deployment definition (AWS SAM + Bref v3)
 
-Status: **CP-06 artifact validation complete (zip packaging). CP-07 workflows prepared; never deployed.** Plan: `battle-arena-infra/docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md`. Owner checklist: `battle-arena-infra/docs/aws/OWNER_MANUAL_AWS_CHECKLIST.md`.
+Status: **Realtime stack CREATE_COMPLETE. API production deploy prepared; API stack not yet deployed.**  
+Plan: `battle-arena-infra/docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md`. Owner checklist: `battle-arena-infra/docs/aws/OWNER_MANUAL_AWS_CHECKLIST.md`.  
+**API deploy runbook (overrides + IAM):** [`API_PRODUCTION_DEPLOY.md`](./API_PRODUCTION_DEPLOY.md).
 
 ## Decision D5
 
@@ -51,11 +53,10 @@ Budgets (defaults): unzipped ≤ 200 MB, zip ≤ 60 MB.
 
 ## Deploy (CP-07 — owner)
 
-1. Create OIDC role + set `AWS_API_DEPLOY_ROLE_ARN` and `AWS_API_SAM_PARAMETER_OVERRIDES`.
-2. Merge to `main`.
-3. Actions → **Deploy API to AWS** (optional migrations checkbox).
-
-See owner checklist for order (realtime first).
+1. Realtime already deployed (`battle-arena-realtime-realtime` + `wss://3sz6nrg8e9…/prod`).
+2. Set `AWS_API_DEPLOY_ROLE_ARN` + `AWS_API_SAM_PARAMETER_OVERRIDES` (see `API_PRODUCTION_DEPLOY.md`; repo currently has **zero** Actions variables).
+3. `main` already includes CP-04–07 API code (PR #6).
+4. Actions → **Deploy API to AWS** (`workflow_dispatch` only; optional migrations checkbox). Capabilities: `CAPABILITY_IAM` + `CAPABILITY_AUTO_EXPAND`.
 
 ## HTTP / CloudFront (CP-08)
 

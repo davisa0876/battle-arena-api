@@ -77,7 +77,7 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           role-session-name: api-deploy-${{ github.run_id }}
 
-      - name: Require SAM parameter file
+      - name: Validate SAM parameter overrides
         env:
           SAM_PARAMS: ${{ vars.AWS_API_SAM_PARAMETER_OVERRIDES }}
         run: |
@@ -85,17 +85,20 @@ jobs:
             echo "::error::Set repository variable AWS_API_SAM_PARAMETER_OVERRIDES (non-secret SAM parameter overrides)."
             exit 1
           fi
-          # Never print the full overrides (may include bucket/function names only — still keep quiet).
-          echo "SAM parameter overrides are set (${#SAM_PARAMS} chars)."
+          # Never echo $SAM_PARAMS (may include infrastructure identifiers).
+          bash scripts/validate-sam-parameter-overrides.sh
 
       - name: Deploy SAM stack
         env:
           SAM_PARAMS: ${{ vars.AWS_API_SAM_PARAMETER_OVERRIDES }}
         run: |
+          # CAPABILITY_AUTO_EXPAND is required for the Serverless transform.
+          # Word-split Key=Value tokens only (values must not contain spaces).
+          # shellcheck disable=SC2086
           sam deploy \
             --stack-name "$SAM_STACK_NAME" \
             --resolve-s3 \
-            --capabilities CAPABILITY_IAM \
+            --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
             --no-confirm-changeset \
             --no-fail-on-empty-changeset \
             --parameter-overrides $SAM_PARAMS

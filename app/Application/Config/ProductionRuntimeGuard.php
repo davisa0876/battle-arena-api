@@ -139,6 +139,16 @@ final class ProductionRuntimeGuard
             $failures[] = 'PVP_REALTIME_DRIVER must be lambda';
         }
 
+        $realtimeFunction = trim((string) config('pvp.realtime.lambda.function', ''));
+        if ($realtimeFunction === '') {
+            $failures[] = 'PVP_REALTIME_LAMBDA_FUNCTION must be set when using the lambda driver';
+        }
+
+        $publicWsUrl = trim((string) ($this->raw('PUBLIC_WS_URL') ?? ''));
+        if ($publicWsUrl === '' || ! str_starts_with($publicWsUrl, 'wss://')) {
+            $failures[] = 'PUBLIC_WS_URL must be a wss:// URL in production';
+        }
+
         if ((string) config('game.avatar.disk') !== 'profiles') {
             $failures[] = 'PROFILES_DISK must be profiles';
         }

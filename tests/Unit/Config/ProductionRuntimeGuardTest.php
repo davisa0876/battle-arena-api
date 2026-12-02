@@ -237,6 +237,26 @@ class ProductionRuntimeGuardTest extends TestCase
         $this->app->make(ProductionRuntimeGuard::class)->assertSafe();
     }
 
+    public function test_it_rejects_missing_public_ws_url_and_realtime_function(): void
+    {
+        $this->app->detectEnvironment(fn (): string => 'production');
+        $this->setEnv('PRODUCTION_RUNTIME_GUARD', 'true');
+        $this->setEnv('PUBLIC_WS_URL', 'http://localhost:8081');
+
+        $this->configureSafeProductionApplication([
+            'pvp.realtime.lambda.function' => '',
+        ]);
+
+        try {
+            $this->app->make(ProductionRuntimeGuard::class)->assertSafe();
+            $this->fail('Expected RuntimeException for realtime production wiring');
+        } catch (RuntimeException $exception) {
+            $message = $exception->getMessage();
+            $this->assertStringContainsString('PVP_REALTIME_LAMBDA_FUNCTION must be set', $message);
+            $this->assertStringContainsString('PUBLIC_WS_URL must be a wss:// URL', $message);
+        }
+    }
+
     public function test_migration_runtime_rejects_empty_database_url(): void
     {
         $this->app->detectEnvironment(fn (): string => 'production');
@@ -261,6 +281,11 @@ class ProductionRuntimeGuardTest extends TestCase
      */
     private function configureSafeProductionApplication(array $overrides = []): void
     {
+        $this->setEnv(
+            'PUBLIC_WS_URL',
+            'wss://3sz6nrg8e9.execute-api.us-east-1.amazonaws.com/prod',
+        );
+
         config(array_replace_recursive([
             'app.debug' => false,
             'app.key' => 'base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
@@ -278,6 +303,7 @@ class ProductionRuntimeGuardTest extends TestCase
             'session.driver' => 'redis',
             'queue.default' => 'sync',
             'pvp.realtime.driver' => 'lambda',
+            'pvp.realtime.lambda.function' => 'battle-arena-realtime-realtime',
             'game.avatar.disk' => 'profiles',
             'filesystems.disks.profiles.endpoint' => null,
             'filesystems.disks.profiles.key' => null,

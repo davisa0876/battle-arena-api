@@ -33,6 +33,8 @@ return [
         'driver' => env('PVP_REALTIME_DRIVER', 'redis'),
 
         'lambda' => [
+            // Local Compose / gateway emulator default. Production SAM sets
+            // PVP_REALTIME_LAMBDA_FUNCTION=battle-arena-realtime-realtime.
             'function' => env('PVP_REALTIME_LAMBDA_FUNCTION', 'battle-arena-realtime'),
             'region' => env('PVP_REALTIME_LAMBDA_REGION', env('AWS_DEFAULT_REGION', 'us-east-1')),
             // Local emulator override only; leave empty in AWS to use the regional endpoint.
