@@ -3,6 +3,7 @@
 namespace Tests\Unit\Infrastructure\External\PokeApi;
 
 use App\Application\Creatures\Exceptions\CreatureProviderException;
+use App\Infrastructure\External\PokeApi\Enums\PokeApiCacheStore;
 use App\Infrastructure\External\PokeApi\PokeApiClient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -27,7 +28,7 @@ class PokeApiClientTest extends TestCase
         int $retryTimes = 1,
         int $cacheTtl = 0,
         string $baseUrl = self::BASE_URL,
-        string $cacheStore = 'array',
+        PokeApiCacheStore $cacheStore = PokeApiCacheStore::Array,
     ): PokeApiClient {
         return new PokeApiClient(
             baseUrl: $baseUrl,
@@ -125,6 +126,7 @@ class PokeApiClientTest extends TestCase
         Http::fake(['pokeapi.test/pokemon/25' => Http::response(['id' => 25, 'name' => 'pikachu'], 200)]);
 
         $client = $this->app->make(PokeApiClient::class);
+        $this->assertSame(PokeApiCacheStore::Array, $client->cacheStore());
         $this->assertSame('array', $client->cacheStoreName());
         $client->getPokemon(25);
 
@@ -313,16 +315,22 @@ class PokeApiClientTest extends TestCase
     }
 
     #[Test]
-    public function test_cache_put_failures_do_not_fail_the_request(): void
+    public function test_unknown_cache_store_config_falls_back_to_array(): void
     {
         Http::fake(['pokeapi.test/pokemon/25' => Http::response(['id' => 25, 'name' => 'pikachu'], 200)]);
 
-        // file store path is writable in tests; force a missing store name to trigger catch.
-        $client = $this->client(cacheTtl: 60, cacheStore: 'missing-store-for-pokeapi');
+        $client = new PokeApiClient(
+            baseUrl: self::BASE_URL,
+            timeoutSeconds: 1.0,
+            retryTimes: 1,
+            retrySleepMs: 0,
+            requestDelayMs: 0,
+            cacheTtlSeconds: 60,
+            cacheStore: PokeApiCacheStore::fromConfig('not-a-real-store'),
+        );
 
-        $payload = $client->getPokemon(25);
-
-        $this->assertSame('pikachu', $payload['name']);
+        $this->assertSame(PokeApiCacheStore::Array, $client->cacheStore());
+        $this->assertSame('pikachu', $client->getPokemon(25)['name']);
         Http::assertSentCount(1);
     }
 }

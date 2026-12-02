@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Application\Catalog\Enums\BatchWorkflowStatus;
 use App\Application\Catalog\ProductionCatalogBootstrapService;
 use Illuminate\Console\Command;
 
@@ -28,13 +29,13 @@ final class ValidateProductionCatalogCommand extends Command
             foreach ($result['failures'] as $failure) {
                 $this->error($failure);
             }
-            $this->line('BA_STATUS=FAILED');
+            $this->line(BatchWorkflowStatus::Failed->toBaStatusLine());
 
             return self::FAILURE;
         }
 
         $this->info('Production catalog validation passed.');
-        $this->line('BA_STATUS=COMPLETE');
+        $this->line(BatchWorkflowStatus::Complete->toBaStatusLine());
 
         return self::SUCCESS;
     }

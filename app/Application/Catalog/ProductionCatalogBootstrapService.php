@@ -6,11 +6,13 @@ namespace App\Application\Catalog;
 
 use App\Application\Battles\CombatMovesImportService;
 use App\Application\Battles\SeedCombatDataService;
+use App\Application\Catalog\Enums\BatchWorkflowStatus;
 use App\Application\Creatures\Services\CreatureImportService;
 use App\Domain\Battle\Models\CreatureLearnableMove;
 use App\Domain\Battle\Models\Move;
 use App\Domain\Battle\Models\TypeEffectiveness;
-use App\Domain\Catalog\Models\CatalogImportCheckpoint;
+use App\Domain\Catalog\Enums\CatalogImportCheckpointKey;
+use App\Domain\Catalog\Enums\CatalogImportStatus;
 use App\Domain\Creatures\Models\Creature;
 use RuntimeException;
 
@@ -64,8 +66,8 @@ final class ProductionCatalogBootstrapService
             }
 
             $this->progress->remember(
-                CatalogImportCheckpoint::KEY_CREATURES_NATIONAL,
-                CatalogImportCheckpoint::STATUS_COMPLETE,
+                CatalogImportCheckpointKey::CreaturesNational,
+                CatalogImportStatus::Complete,
                 $total,
                 $present,
                 0,
@@ -73,7 +75,7 @@ final class ProductionCatalogBootstrapService
             );
 
             return [
-                'status' => 'complete',
+                'status' => BatchWorkflowStatus::Complete->value,
                 'total' => $total,
                 'present' => $present,
                 'missing' => 0,
@@ -101,8 +103,8 @@ final class ProductionCatalogBootstrapService
         }
 
         $this->progress->remember(
-            CatalogImportCheckpoint::KEY_CREATURES_NATIONAL,
-            $complete ? CatalogImportCheckpoint::STATUS_COMPLETE : CatalogImportCheckpoint::STATUS_IN_PROGRESS,
+            CatalogImportCheckpointKey::CreaturesNational,
+            $complete ? CatalogImportStatus::Complete : CatalogImportStatus::InProgress,
             $total,
             $presentAfter,
             $missingAfter,
@@ -114,7 +116,7 @@ final class ProductionCatalogBootstrapService
         );
 
         return [
-            'status' => $complete ? 'complete' : 'continue',
+            'status' => ($complete ? BatchWorkflowStatus::Complete : BatchWorkflowStatus::Continue)->value,
             'total' => $total,
             'present' => $presentAfter,
             'missing' => $missingAfter,
@@ -171,7 +173,7 @@ final class ProductionCatalogBootstrapService
             ->map(static fn ($id): int => (int) $id)
             ->all();
 
-        $existing = $this->progress->get(CatalogImportCheckpoint::KEY_COMBAT_LEARNSETS);
+        $existing = $this->progress->get(CatalogImportCheckpointKey::CombatLearnsets);
         /** @var list<int> $skippedIds */
         $skippedIds = array_values(array_map(
             'intval',
@@ -181,8 +183,8 @@ final class ProductionCatalogBootstrapService
         $missingIds = array_values(array_diff($creatureIds, $covered, $skippedIds));
         if ($missingIds === []) {
             $this->progress->remember(
-                CatalogImportCheckpoint::KEY_COMBAT_LEARNSETS,
-                CatalogImportCheckpoint::STATUS_COMPLETE,
+                CatalogImportCheckpointKey::CombatLearnsets,
+                CatalogImportStatus::Complete,
                 $total,
                 $withLearnsets,
                 0,
@@ -194,7 +196,7 @@ final class ProductionCatalogBootstrapService
             );
 
             return [
-                'status' => 'complete',
+                'status' => BatchWorkflowStatus::Complete->value,
                 'total_creatures' => $total,
                 'with_learnsets' => $withLearnsets,
                 'missing' => 0,
@@ -236,8 +238,8 @@ final class ProductionCatalogBootstrapService
         $complete = $remaining === 0;
 
         $this->progress->remember(
-            CatalogImportCheckpoint::KEY_COMBAT_LEARNSETS,
-            $complete ? CatalogImportCheckpoint::STATUS_COMPLETE : CatalogImportCheckpoint::STATUS_IN_PROGRESS,
+            CatalogImportCheckpointKey::CombatLearnsets,
+            $complete ? CatalogImportStatus::Complete : CatalogImportStatus::InProgress,
             $total,
             $withAfter,
             $remaining,
@@ -255,7 +257,7 @@ final class ProductionCatalogBootstrapService
         );
 
         return [
-            'status' => $complete ? 'complete' : 'continue',
+            'status' => ($complete ? BatchWorkflowStatus::Complete : BatchWorkflowStatus::Continue)->value,
             'total_creatures' => $total,
             'with_learnsets' => $withAfter,
             'missing' => $remaining,

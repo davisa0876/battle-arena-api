@@ -2,22 +2,12 @@
 
 namespace App\Domain\Catalog\Models;
 
+use App\Domain\Catalog\Enums\CatalogImportCheckpointKey;
+use App\Domain\Catalog\Enums\CatalogImportStatus;
 use Illuminate\Database\Eloquent\Model;
 
 class CatalogImportCheckpoint extends Model
 {
-    public const STATUS_PENDING = 'pending';
-
-    public const STATUS_IN_PROGRESS = 'in_progress';
-
-    public const STATUS_COMPLETE = 'complete';
-
-    public const STATUS_FAILED = 'failed';
-
-    public const KEY_CREATURES_NATIONAL = 'creatures.national';
-
-    public const KEY_COMBAT_LEARNSETS = 'combat.learnsets';
-
     protected $table = 'catalog_import_checkpoints';
 
     protected $primaryKey = 'key';
@@ -43,6 +33,7 @@ class CatalogImportCheckpoint extends Model
     protected function casts(): array
     {
         return [
+            'status' => CatalogImportStatus::class,
             'total_expected' => 'integer',
             'present_count' => 'integer',
             'missing_count' => 'integer',
@@ -52,5 +43,10 @@ class CatalogImportCheckpoint extends Model
             'meta' => 'array',
             'last_batch_at' => 'datetime',
         ];
+    }
+
+    public function checkpointKey(): CatalogImportCheckpointKey
+    {
+        return CatalogImportCheckpointKey::from((string) $this->getKey());
     }
 }

@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Catalog;
 
+use App\Application\Catalog\Enums\BatchWorkflowStatus;
 use App\Application\Catalog\ProductionCatalogBootstrapService;
 use App\Domain\Battle\Models\CreatureLearnableMove;
 use App\Domain\Battle\Models\Move;
 use App\Domain\Battle\Models\TypeEffectiveness;
+use App\Domain\Catalog\Enums\CatalogImportCheckpointKey;
+use App\Domain\Catalog\Enums\CatalogImportStatus;
 use App\Domain\Catalog\Models\CatalogImportCheckpoint;
 use App\Domain\Creatures\Models\Creature;
 use Database\Seeders\DatabaseSeeder;
@@ -85,16 +88,16 @@ class ProductionCatalogBootstrapTest extends TestCase
         ]);
 
         $first = $this->app->make(ProductionCatalogBootstrapService::class)->importCreatureBatch(1, false);
-        $this->assertSame('continue', $first['status']);
+        $this->assertSame(BatchWorkflowStatus::Continue->value, $first['status']);
         $this->assertSame(1, $first['batch_size']);
         $this->assertSame(2, $first['present']);
 
-        $checkpoint = CatalogImportCheckpoint::query()->find(CatalogImportCheckpoint::KEY_CREATURES_NATIONAL);
+        $checkpoint = CatalogImportCheckpoint::query()->find(CatalogImportCheckpointKey::CreaturesNational->value);
         $this->assertNotNull($checkpoint);
-        $this->assertSame(CatalogImportCheckpoint::STATUS_IN_PROGRESS, $checkpoint->status);
+        $this->assertSame(CatalogImportStatus::InProgress, $checkpoint->status);
 
         $second = $this->app->make(ProductionCatalogBootstrapService::class)->importCreatureBatch(5, true);
-        $this->assertSame('complete', $second['status']);
+        $this->assertSame(BatchWorkflowStatus::Complete->value, $second['status']);
         $this->assertSame(0, $second['missing']);
         $this->assertDatabaseCount('creatures', 3);
 
@@ -133,10 +136,11 @@ class ProductionCatalogBootstrapTest extends TestCase
         ]);
 
         $result = $this->app->make(ProductionCatalogBootstrapService::class)->importCombatBatch(5);
-        $this->assertSame('continue', $result['status']);
+        $this->assertSame(BatchWorkflowStatus::Continue->value, $result['status']);
 
-        $checkpoint = CatalogImportCheckpoint::query()->find(CatalogImportCheckpoint::KEY_COMBAT_LEARNSETS);
+        $checkpoint = CatalogImportCheckpoint::query()->find(CatalogImportCheckpointKey::CombatLearnsets->value);
         $this->assertNotNull($checkpoint);
+        $this->assertSame(CatalogImportStatus::InProgress, $checkpoint->status);
         $this->assertSame([], $checkpoint->meta['skipped_creature_ids'] ?? []);
         $this->assertSame([(int) $creature->id], $checkpoint->meta['transient_fail_creature_ids'] ?? []);
     }

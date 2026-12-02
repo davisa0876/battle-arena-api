@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Catalog;
 
+use App\Domain\Catalog\Enums\CatalogImportCheckpointKey;
+use App\Domain\Catalog\Enums\CatalogImportStatus;
 use App\Domain\Catalog\Models\CatalogImportCheckpoint;
 use Illuminate\Support\Carbon;
 
@@ -13,8 +15,8 @@ final class CatalogImportProgressService
      * @param  array<string, mixed>  $meta
      */
     public function remember(
-        string $key,
-        string $status,
+        CatalogImportCheckpointKey|string $key,
+        CatalogImportStatus|string $status,
         int $totalExpected,
         int $presentCount,
         int $missingCount,
@@ -24,11 +26,18 @@ final class CatalogImportProgressService
         ?string $lastError = null,
         array $meta = [],
     ): CatalogImportCheckpoint {
+        $keyEnum = $key instanceof CatalogImportCheckpointKey
+            ? $key
+            : CatalogImportCheckpointKey::from($key);
+        $statusEnum = $status instanceof CatalogImportStatus
+            ? $status
+            : CatalogImportStatus::from($status);
+
         /** @var CatalogImportCheckpoint $checkpoint */
         $checkpoint = CatalogImportCheckpoint::query()->updateOrCreate(
-            ['key' => $key],
+            ['key' => $keyEnum->value],
             [
-                'status' => $status,
+                'status' => $statusEnum,
                 'total_expected' => $totalExpected,
                 'present_count' => $presentCount,
                 'missing_count' => $missingCount,
@@ -44,13 +53,21 @@ final class CatalogImportProgressService
         return $checkpoint;
     }
 
-    public function reset(string $key): void
+    public function reset(CatalogImportCheckpointKey|string $key): void
     {
-        CatalogImportCheckpoint::query()->whereKey($key)->delete();
+        $keyEnum = $key instanceof CatalogImportCheckpointKey
+            ? $key
+            : CatalogImportCheckpointKey::from($key);
+
+        CatalogImportCheckpoint::query()->whereKey($keyEnum->value)->delete();
     }
 
-    public function get(string $key): ?CatalogImportCheckpoint
+    public function get(CatalogImportCheckpointKey|string $key): ?CatalogImportCheckpoint
     {
-        return CatalogImportCheckpoint::query()->find($key);
+        $keyEnum = $key instanceof CatalogImportCheckpointKey
+            ? $key
+            : CatalogImportCheckpointKey::from($key);
+
+        return CatalogImportCheckpoint::query()->find($keyEnum->value);
     }
 }

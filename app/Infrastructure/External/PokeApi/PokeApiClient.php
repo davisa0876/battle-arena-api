@@ -3,6 +3,7 @@
 namespace App\Infrastructure\External\PokeApi;
 
 use App\Application\Creatures\Exceptions\CreatureProviderException;
+use App\Infrastructure\External\PokeApi\Enums\PokeApiCacheStore;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -22,7 +23,7 @@ final class PokeApiClient
         private readonly int $retrySleepMs,
         private readonly int $requestDelayMs,
         private readonly int $cacheTtlSeconds,
-        private readonly string $cacheStore = 'array',
+        private readonly PokeApiCacheStore $cacheStore = PokeApiCacheStore::Array,
     ) {}
 
     /**
@@ -97,9 +98,14 @@ final class PokeApiClient
         return $ids;
     }
 
-    public function cacheStoreName(): string
+    public function cacheStore(): PokeApiCacheStore
     {
         return $this->cacheStore;
+    }
+
+    public function cacheStoreName(): string
+    {
+        return $this->cacheStore->value;
     }
 
     /**
@@ -164,7 +170,7 @@ final class PokeApiClient
 
     private function cache(): CacheRepository
     {
-        return Cache::store($this->cacheStore);
+        return Cache::store($this->cacheStore->value);
     }
 
     /**
@@ -179,7 +185,7 @@ final class PokeApiClient
             return is_array($cached) ? $cached : null;
         } catch (Throwable $exception) {
             Log::warning('pokeapi.cache_get_failed', [
-                'store' => $this->cacheStore,
+                'store' => $this->cacheStore->value,
                 'key' => $cacheKey,
                 'message' => $exception->getMessage(),
             ]);
@@ -198,7 +204,7 @@ final class PokeApiClient
         } catch (Throwable $exception) {
             // Never fail imports because a response cache backend is full or unavailable.
             Log::warning('pokeapi.cache_put_failed', [
-                'store' => $this->cacheStore,
+                'store' => $this->cacheStore->value,
                 'key' => $cacheKey,
                 'message' => $exception->getMessage(),
             ]);

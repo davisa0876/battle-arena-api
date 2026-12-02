@@ -9,5 +9,6 @@ alwaysApply: true
 - Never auto-migrate on every deploy; never run `DatabaseSeeder` / Pvp preview seeders in production.
 - Production catalog must be the full national dex via bounded sync batches (`catalog:import-national-batch`, `combat:import-learnsets-batch`) with checkpoints — no SQS in Phase 1–2.
 - Invoke Bref console through `scripts/invoke-bref-console.sh` / `scripts/run-aws-migrations.sh` so `FunctionError` and Artisan `exitCode` fail GitHub Actions. Treat pre-migrate “Migration table not found” as empty DB only.
+- Catalog batch loops key off `BA_STATUS` via `BatchWorkflowStatus` enum (`continue` / `complete` / `failed`). PokéAPI HTTP cache defaults to `PokeApiCacheStore::Array` — do not fill Upstash with bulk PokéAPI JSON.
 - Keep `QUEUE_CONNECTION=sync`, PvP flags off, EventBridge deferred unless the owner approves a later phase.
 - Local Compose uses the same Artisan commands; see `docs/PRODUCTION_MIGRATE_AND_INIT.md`.

@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Application\Catalog\CatalogImportProgressService;
-use App\Domain\Catalog\Models\CatalogImportCheckpoint;
+use App\Application\Catalog\Enums\BatchWorkflowStatus;
+use App\Domain\Catalog\Enums\CatalogImportCheckpointKey;
 use Illuminate\Console\Command;
 
 final class ResetCatalogImportCheckpointCommand extends Command
@@ -19,10 +20,10 @@ final class ResetCatalogImportCheckpointCommand extends Command
     {
         $keys = $this->argument('keys');
         if ($keys === []) {
-            $keys = [
-                CatalogImportCheckpoint::KEY_CREATURES_NATIONAL,
-                CatalogImportCheckpoint::KEY_COMBAT_LEARNSETS,
-            ];
+            $keys = array_map(
+                static fn (CatalogImportCheckpointKey $key): string => $key->value,
+                CatalogImportCheckpointKey::cases(),
+            );
         }
 
         foreach ($keys as $key) {
@@ -30,7 +31,7 @@ final class ResetCatalogImportCheckpointCommand extends Command
             $this->info("Reset checkpoint: {$key}");
         }
 
-        $this->line('BA_STATUS=COMPLETE');
+        $this->line(BatchWorkflowStatus::Complete->toBaStatusLine());
 
         return self::SUCCESS;
     }
