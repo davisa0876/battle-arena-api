@@ -277,6 +277,10 @@ Resources:
           APP_URL: !Ref AppUrl
           DB_OMIT_SEARCH_PATH: 'true'
           MAIL_FROM_ADDRESS: !Ref MailFromAddress
+          # Same ProductionRuntimeGuard application requirements as ApiFunction
+          # (catalog/init Artisan boots the full app, not the migrate-only runtime).
+          PUBLIC_WS_URL: !Ref PublicWebSocketUrl
+          PVP_REALTIME_LAMBDA_FUNCTION: !Ref RealtimeFunctionName
           APP_KEY: !Sub bref-ssm:${AppKeyParameterName}
           DB_URL: !Sub bref-ssm:${DatabaseAppUrlParameterName}
           REDIS_URL: !Sub bref-ssm:${RedisApiUrlParameterName}
