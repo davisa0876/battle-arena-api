@@ -18,7 +18,10 @@ Plan: `battle-arena-infra/docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md`. Owner checklis
 | `scripts/zip-lambda-artifact.php` | zip helper when `zip` is unavailable |
 | `scripts/run-build-lambda-docker.sh` | optional Docker host helper |
 | `.github/workflows/ci.yml` | includes `lambda-artifact` job |
-| `.github/workflows/deploy-aws.yml` | manual OIDC `sam deploy` from `main` |
+| `.github/workflows/deploy-aws.yml` | OIDC `sam deploy` from `main` (manual and/or CI-gated when enabled) |
+| `.github/workflows/migrate-aws.yml` | manual migrate Lambda (`migrate:status` + `migrate --force`) |
+| `.github/workflows/init-production-data.yml` | manual full national catalog + combat learnset batches |
+| `docs/PRODUCTION_MIGRATE_AND_INIT.md` | operator runbook for migrate/init |
 | `php/conf.d/battle-arena.ini` | enables `intl` in the Bref runtime |
 | `app/Application/Config/ProductionRuntimeGuard.php` | fail-fast production settings check |
 

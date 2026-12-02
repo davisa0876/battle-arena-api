@@ -60,10 +60,10 @@ SAM_PARAMS='…paste overrides…' bash scripts/validate-sam-parameter-overrides
 
 ## Deploy checklist
 
-1. Set the two GitHub variables above.
+1. Set the two GitHub variables above (include `OpenApiServerUrl`).
 2. Confirm APP_KEY + Resend parameters exist.
 3. `sam validate --lint` / CI green on `main`.
-4. Actions → **Deploy API to AWS** (optional **run_migrations** once).
-5. Note `HttpApiUrl` output; smoke `GET {HttpApiUrl}/api/health`.
-6. Confirm Swagger: `GET {HttpApiUrl}/api/documentation` and `GET {HttpApiUrl}/api/swagger.json` (set `OpenApiServerUrl` to that origin).
+4. Actions → **Deploy API to AWS** (prefer dedicated **Migrate API database** workflow over deploy-time migrate).
+5. Actions → **Migrate API database (AWS)** then **Init production catalog data (AWS)** — see [`PRODUCTION_MIGRATE_AND_INIT.md`](./PRODUCTION_MIGRATE_AND_INIT.md).
+6. Note `HttpApiUrl`; confirm Swagger + catalog validation.
 7. Wire CloudFront `/api*` + `/sanctum*` to that origin (CP-08); re-check cookie login.

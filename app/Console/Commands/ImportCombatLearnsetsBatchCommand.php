@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Console\Commands;
+
+use App\Application\Catalog\CatalogImportProgressService;
+use App\Application\Catalog\ProductionCatalogBootstrapService;
+use App\Domain\Catalog\Models\CatalogImportCheckpoint;
+use Illuminate\Console\Command;
+use Laravel\Telescope\Telescope;
+use Throwable;
+
+final class ImportCombatLearnsetsBatchCommand extends Command
+{
+    protected $signature = 'combat:import-learnsets-batch
+                            {--batch=10 : Max creatures missing learnsets to process in this batch}
+                            {--reset-checkpoint : Clear combat.learnsets checkpoint before running}';
+
+    protected $description = 'Import combat moves/learnsets for the next bounded batch of creatures missing learnsets (idempotent)';
+
+    public function handle(
+        ProductionCatalogBootstrapService $bootstrap,
+        CatalogImportProgressService $progress,
+    ): int {
+        if (function_exists('ini_set')) {
+            @ini_set('memory_limit', '512M');
+        }
+        if (class_exists(Telescope::class)) {
+            Telescope::stopRecording();
+        }
+
+        if ($this->option('reset-checkpoint')) {
+            $progress->reset(CatalogImportCheckpoint::KEY_COMBAT_LEARNSETS);
+            $this->warn('Cleared combat.learnsets checkpoint.');
+        }
+
+        try {
+            $result = $bootstrap->importCombatBatch(max(1, (int) $this->option('batch')));
+        } catch (Throwable $exception) {
+            $progress->remember(
+                CatalogImportCheckpoint::KEY_COMBAT_LEARNSETS,
+                CatalogImportCheckpoint::STATUS_FAILED,
+                0,
+                0,
+                0,
+                lastError: $exception->getMessage(),
+                meta: ['phase' => 'combat'],
+            );
+            $this->error($exception->getMessage());
+            $this->line('BA_STATUS=FAILED');
+
+            return self::FAILURE;
+        }
+
+        $this->table(
+            ['Metric', 'Value'],
+            [
+                ['Status', $result['status']],
+                ['Creatures', $result['total_creatures']],
+                ['With learnsets', $result['with_learnsets']],
+                ['Missing', $result['missing']],
+                ['Batch size', $result['batch_size']],
+                ['Moves upserted', $result['moves_upserted']],
+                ['Learnable links', $result['learnable_links']],
+                ['Type rows', $result['type_rows']],
+                ['Skipped', $result['skipped_creatures']],
+            ],
+        );
+
+        foreach (array_slice($result['errors'], 0, 20) as $error) {
+            $this->warn($error);
+        }
+
+        $this->line('BA_STATUS='.strtoupper($result['status']));
+
+        return self::SUCCESS;
+    }
+}

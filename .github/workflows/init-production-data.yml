@@ -1,0 +1,144 @@
+name: Init production catalog data (AWS)
+
+# Manual only. Uses the console Lambda (app DB + Redis), not the migrator Lambda.
+# Imports the full national creature catalog and combat learnsets in Lambda-safe batches.
+on:
+  workflow_dispatch:
+    inputs:
+      creature_batch_size:
+        description: "Species per creatures batch (Lambda timeout-safe)"
+        type: string
+        default: "15"
+      combat_batch_size:
+        description: "Creatures per combat learnset batch"
+        type: string
+        default: "10"
+      max_creature_attempts:
+        description: "Max creature batch invokes"
+        type: string
+        default: "90"
+      max_combat_attempts:
+        description: "Max combat batch invokes"
+        type: string
+        default: "120"
+      reset_checkpoints:
+        description: "Clear import checkpoints before starting"
+        type: boolean
+        default: false
+      skip_creatures:
+        description: "Skip creature national import"
+        type: boolean
+        default: false
+      skip_combat:
+        description: "Skip combat learnset import"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: init-production-data-aws
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  AWS_ROLE_ARN: ${{ vars.AWS_API_DEPLOY_ROLE_ARN }}
+  SAM_STACK_NAME: battle-arena-api
+
+jobs:
+  init:
+    name: Import + validate production reference data
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Require main branch
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Production data init is only allowed from main (selected: $GITHUB_REF)."
+            exit 1
+          fi
+
+      - name: Require deploy role variable
+        run: |
+          if [ -z "$AWS_ROLE_ARN" ]; then
+            echo "::error::Set repository variable AWS_API_DEPLOY_ROLE_ARN."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Assume the deployment role (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: api-init-${{ github.run_id }}
+
+      - name: Resolve console + HttpApiUrl
+        id: stack
+        run: |
+          set -euo pipefail
+          CONSOLE=$(aws cloudformation describe-stacks \
+            --stack-name "$SAM_STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='ConsoleFunctionName'].OutputValue" \
+            --output text)
+          URL=$(aws cloudformation describe-stacks \
+            --stack-name "$SAM_STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='HttpApiUrl'].OutputValue" \
+            --output text)
+          if [ -z "$CONSOLE" ] || [ "$CONSOLE" = "None" ]; then
+            echo "::error::ConsoleFunctionName output missing."
+            exit 1
+          fi
+          echo "console=$CONSOLE" >> "$GITHUB_OUTPUT"
+          echo "api_url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Reset checkpoints (optional)
+        if: ${{ inputs.reset_checkpoints }}
+        env:
+          FUNCTION_NAME: ${{ steps.stack.outputs.console }}
+          CLI: "catalog:checkpoint-reset --no-interaction"
+        run: bash scripts/invoke-bref-console.sh
+
+      - name: Import national creatures (batched)
+        if: ${{ !inputs.skip_creatures }}
+        env:
+          FUNCTION_NAME: ${{ steps.stack.outputs.console }}
+          CLI_TEMPLATE: "catalog:import-national-batch --batch={BATCH} --no-interaction"
+          BATCH_SIZE: ${{ inputs.creature_batch_size }}
+          MAX_ATTEMPTS: ${{ inputs.max_creature_attempts }}
+        run: bash scripts/loop-bref-batch.sh
+
+      - name: Import combat learnsets (batched)
+        if: ${{ !inputs.skip_combat }}
+        env:
+          FUNCTION_NAME: ${{ steps.stack.outputs.console }}
+          CLI_TEMPLATE: "combat:import-learnsets-batch --batch={BATCH} --no-interaction"
+          BATCH_SIZE: ${{ inputs.combat_batch_size }}
+          MAX_ATTEMPTS: ${{ inputs.max_combat_attempts }}
+        run: bash scripts/loop-bref-batch.sh
+
+      - name: Validate production catalog (complete)
+        env:
+          FUNCTION_NAME: ${{ steps.stack.outputs.console }}
+          CLI: "catalog:validate-production --require-complete --no-interaction"
+        run: bash scripts/invoke-bref-console.sh
+
+      - name: Post-init HTTP smoke
+        if: ${{ steps.stack.outputs.api_url != '' && steps.stack.outputs.api_url != 'None' }}
+        env:
+          API_BASE: ${{ steps.stack.outputs.api_url }}
+        run: |
+          if [ -f scripts/post-deploy-smoke.sh ]; then
+            bash scripts/post-deploy-smoke.sh
+          else
+            curl -fsS -H 'Accept: application/json' "$API_BASE/api/health" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'
+            curl -fsS -H 'Accept: application/json' "$API_BASE/api/creatures?per_page=1" | grep -Eq '"data"'
+          fi

@@ -1,0 +1,13 @@
+---
+description: Production migrate and catalog init on AWS Lambda
+alwaysApply: true
+---
+
+# AWS migrate & catalog init
+
+- Use dedicated workflows: `migrate-aws.yml` (migrator Lambda + Neon direct URL) and `init-production-data.yml` (console Lambda).
+- Never auto-migrate on every deploy; never run `DatabaseSeeder` / Pvp preview seeders in production.
+- Production catalog must be the full national dex via bounded sync batches (`catalog:import-national-batch`, `combat:import-learnsets-batch`) with checkpoints — no SQS in Phase 1–2.
+- Invoke Bref console through `scripts/invoke-bref-console.sh` so `FunctionError` and Artisan `exitCode` fail GitHub Actions.
+- Keep `QUEUE_CONNECTION=sync`, PvP flags off, EventBridge deferred unless the owner approves a later phase.
+- Local Compose uses the same Artisan commands; see `docs/PRODUCTION_MIGRATE_AND_INIT.md`.
