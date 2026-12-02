@@ -86,6 +86,8 @@ class GameRulesService
             ],
             'pve' => [
                 'rules_version' => (string) $this->config->get('game.pve.rules_version', 'pve-0.1'),
+                'version_group' => (string) $this->config->get('game.pve.version_group', 'scarlet-violet'),
+                'learn_methods' => $this->pveLearnMethods(),
                 'stamina_max' => (int) $this->config->get('game.pve.stamina_max', 100),
                 'defense' => (array) $this->config->get('game.pve.defense', []),
                 'basic_strike' => (array) $this->config->get('game.pve.basic_strike', []),
@@ -116,5 +118,26 @@ class GameRulesService
         $int = (int) $value;
 
         return $int > 0 ? $int : null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function pveLearnMethods(): array
+    {
+        $raw = $this->config->get('game.pve.learn_methods', ['level-up']);
+        if (! is_array($raw)) {
+            return ['level-up'];
+        }
+
+        $methods = [];
+        foreach ($raw as $method) {
+            $trimmed = trim((string) $method);
+            if ($trimmed !== '') {
+                $methods[] = $trimmed;
+            }
+        }
+
+        return array_values(array_unique($methods));
     }
 }

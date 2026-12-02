@@ -115,8 +115,17 @@ return [
     */
 
     'pve' => [
-        'rules_version' => 'pve-0.1',
+        'rules_version' => 'pve-0.2',
         'version_group' => 'scarlet-violet',
+        /*
+         | PokéAPI learn methods kept for battle/catalog loadouts.
+         | Default is level-up only so TM/egg/tutor pools (Thunder Punch on Charmander, etc.)
+         | do not flood every species. Empty array = allow all methods (legacy behaviour).
+         */
+        'learn_methods' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('PVE_LEARN_METHODS', 'level-up')),
+        ))),
         // null / 0 = no loadout cap — equip every supported learnable move the creature has.
         'max_moves' => null,
         'stamina_max' => 100,

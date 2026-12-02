@@ -122,12 +122,13 @@ class CombatMovesImportServiceTest extends TestCase
         $this->assertSame(0, $result['skipped_creatures']);
         $this->assertSame([], $result['permanent_skip_creature_ids']);
         $this->assertSame([], $result['transient_fail_creature_ids']);
-        $this->assertSame(2, $result['moves_upserted']);
-        $this->assertSame(2, $result['learnable_links']);
+        // level-up only: machine move night-slash is ignored; status swords-dance still fetched then skipped.
+        $this->assertSame(1, $result['moves_upserted']);
+        $this->assertSame(1, $result['learnable_links']);
         $this->assertGreaterThan(0, $result['type_rows']);
 
         $this->assertTrue(Move::query()->where('slug', 'crunch')->where('is_mvp_supported', true)->exists());
-        $this->assertTrue(Move::query()->where('slug', 'night-slash')->where('is_mvp_supported', true)->exists());
+        $this->assertFalse(Move::query()->where('slug', 'night-slash')->exists());
         $this->assertFalse(Move::query()->where('slug', 'swords-dance')->exists());
         $this->assertFalse(Move::query()->where('slug', 'bite')->exists());
 
@@ -141,7 +142,7 @@ class CombatMovesImportServiceTest extends TestCase
             ->values()
             ->all();
 
-        $this->assertSame(['crunch', 'night-slash'], $linkedSlugs);
+        $this->assertSame(['crunch'], $linkedSlugs);
         $this->assertFalse(
             CreatureLearnableMove::query()
                 ->where('creature_id', $creature->id)
@@ -149,7 +150,7 @@ class CombatMovesImportServiceTest extends TestCase
                 ->exists()
         );
 
-        Http::assertSentCount(4); // 1 pokemon + 3 move lookups (status still fetched then skipped)
+        Http::assertSentCount(3); // 1 pokemon + crunch + swords-dance (status fetched then skipped)
     }
 
     #[Test]
