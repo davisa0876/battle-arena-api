@@ -17,8 +17,9 @@ Plan: `battle-arena-infra/docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md`. Owner checklis
 | `scripts/build-lambda.sh` | builds `.aws-build/app` + size budgets; allowlist only |
 | `scripts/zip-lambda-artifact.php` | zip helper when `zip` is unavailable |
 | `scripts/run-build-lambda-docker.sh` | optional Docker host helper |
-| `.github/workflows/ci.yml` | includes `lambda-artifact` job |
-| `.github/workflows/deploy-aws.yml` | manual OIDC `sam deploy` from `main` |
+| `.github/workflows/ci.yml` | includes `lambda-artifact` job (gates auto-deploy) |
+| `.github/workflows/deploy-aws.yml` | auto-deploy after successful CI on `main` + manual `workflow_dispatch` |
+| `scripts/post-deploy-smoke.sh` | post-deploy HTTP smoke against `HttpApiUrl` |
 | `php/conf.d/battle-arena.ini` | enables `intl` in the Bref runtime |
 | `app/Application/Config/ProductionRuntimeGuard.php` | fail-fast production settings check |
 
@@ -52,12 +53,16 @@ sam validate --lint
 
 Budgets (defaults): unzipped ≤ 200 MB, zip ≤ 60 MB.
 
-## Deploy (CP-07 — owner)
+## Deploy (CI/CD)
+
+**Automatic:** after the **CI** workflow succeeds on a **push** to `main`, `Deploy API to AWS` runs for that exact commit (`workflow_run.head_sha`). Outdated CI completions are skipped when `main` has moved. Pull requests never deploy. Concurrent deploys are serialized (`deploy-aws-api`). Migrations are **not** run on auto-deploy.
+
+**Manual:** Actions → **Deploy API to AWS** (`workflow_dispatch` on `main`) still works. Optional **run_migrations** checkbox only applies to manual runs.
 
 1. Realtime already deployed (`battle-arena-realtime-realtime` + `wss://3sz6nrg8e9…/prod`).
-2. Set `AWS_API_DEPLOY_ROLE_ARN` + `AWS_API_SAM_PARAMETER_OVERRIDES` (see `API_PRODUCTION_DEPLOY.md`; repo currently has **zero** Actions variables).
-3. `main` already includes CP-04–07 API code (PR #6).
-4. Actions → **Deploy API to AWS** (`workflow_dispatch` only; optional migrations checkbox). Capabilities: `CAPABILITY_IAM` + `CAPABILITY_AUTO_EXPAND`.
+2. Set `AWS_API_DEPLOY_ROLE_ARN` + `AWS_API_SAM_PARAMETER_OVERRIDES` (see `API_PRODUCTION_DEPLOY.md`).
+3. Merge to `main` (CI must be green) **or** dispatch deploy manually.
+4. Capabilities: `CAPABILITY_IAM` + `CAPABILITY_AUTO_EXPAND`. Post-deploy smoke hits `{HttpApiUrl}/api/health`, documentation, and swagger.json.
 
 ## HTTP / CloudFront (CP-08)
 

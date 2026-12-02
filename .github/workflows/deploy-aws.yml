@@ -1,8 +1,20 @@
 name: Deploy API to AWS
 
-# Manual deployment only. Procedure: docs/AWS_SERVERLESS.md
-# Creates/updates the SAM stack. Requires owner-created OIDC deploy role + SSM parameters.
+# Production deploy after successful CI on main, or manual workflow_dispatch.
+# Procedure: docs/AWS_SERVERLESS.md and docs/API_PRODUCTION_DEPLOY.md
+#
+# Security (workflow_run):
+# - Only reacts to the "CI" workflow on branch main
+# - Requires upstream event=push, conclusion=success, same repository, head_branch=main
+# - Checks out the exact CI-tested commit (head_sha), never PR code
+# - Skips outdated CI completions when main has moved forward
+# - Does not download CI artifacts (rebuild from the validated SHA)
+# - Migrations never run on auto-deploy; only optional workflow_dispatch checkbox
 on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       run_migrations:
@@ -24,8 +36,91 @@ env:
   SAM_STACK_NAME: battle-arena-api
 
 jobs:
+  guard:
+    name: Guard deploy eligibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      should_deploy: ${{ steps.resolve.outputs.should_deploy }}
+      deploy_sha: ${{ steps.resolve.outputs.deploy_sha }}
+    steps:
+      - name: Resolve deploy SHA and eligibility
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+              echo "::error::Deployments are only allowed from main (selected: ${{ github.ref }})."
+              exit 1
+            fi
+            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+            echo "deploy_sha=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+            echo "Manual deploy of ${{ github.sha }}"
+            exit 0
+          fi
+
+          # workflow_run path — privileged; never trust PR / fork completions.
+          conclusion="${{ github.event.workflow_run.conclusion }}"
+          upstream_event="${{ github.event.workflow_run.event }}"
+          head_branch="${{ github.event.workflow_run.head_branch }}"
+          head_sha="${{ github.event.workflow_run.head_sha }}"
+          head_repo="${{ github.event.workflow_run.head_repository.full_name }}"
+
+          echo "CI run=${{ github.event.workflow_run.id }} conclusion=$conclusion event=$upstream_event branch=$head_branch sha=$head_sha repo=$head_repo"
+
+          if [ "$conclusion" != "success" ]; then
+            echo "Skipping deploy: CI did not succeed ($conclusion)."
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "deploy_sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$upstream_event" != "push" ]; then
+            echo "Skipping deploy: upstream CI event was '$upstream_event' (push required)."
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "deploy_sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$head_branch" != "main" ]; then
+            echo "Skipping deploy: head_branch='$head_branch' (main required)."
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "deploy_sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$head_repo" != "${{ github.repository }}" ]; then
+            echo "Skipping deploy: head repository '$head_repo' is not ${{ github.repository }}."
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "deploy_sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$head_sha" ]; then
+            echo "::error::Missing workflow_run.head_sha."
+            exit 1
+          fi
+
+          # Prevent an older successful CI run from deploying after a newer main tip exists.
+          tip="$(gh api "repos/${{ github.repository }}/commits/main" --jq .sha)"
+          if [ "$tip" != "$head_sha" ]; then
+            echo "Skipping outdated CI run: tested $head_sha but main tip is $tip."
+            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
+            echo "deploy_sha=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "should_deploy=true" >> "$GITHUB_OUTPUT"
+          echo "deploy_sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "Auto-deploy of validated commit $head_sha"
+
   build-and-deploy:
     name: Build artifact, package and deploy
+    needs: guard
+    if: ${{ needs.guard.outputs.should_deploy == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -33,13 +128,6 @@ jobs:
       id-token: write
 
     steps:
-      - name: Require the main branch
-        run: |
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "::error::Deployments are only allowed from main (selected: $GITHUB_REF)."
-            exit 1
-          fi
-
       - name: Require deploy role variable
         run: |
           if [ -z "$AWS_ROLE_ARN" ]; then
@@ -47,9 +135,22 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - name: Checkout the CI-validated commit
+        uses: actions/checkout@v4
         with:
+          ref: ${{ needs.guard.outputs.deploy_sha }}
           persist-credentials: false
+
+      - name: Verify checked-out commit matches deploy SHA
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          expected="${{ needs.guard.outputs.deploy_sha }}"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::Checked out $actual but expected deploy SHA $expected."
+            exit 1
+          fi
+          echo "Deploying commit $actual"
 
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
@@ -103,8 +204,8 @@ jobs:
             --no-fail-on-empty-changeset \
             --parameter-overrides $SAM_PARAMS
 
-      - name: Optionally run migrations
-        if: ${{ inputs.run_migrations }}
+      - name: Optionally run migrations (manual dispatch only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_migrations }}
         run: |
           FUNC=$(aws cloudformation describe-stacks \
             --stack-name "$SAM_STACK_NAME" \
@@ -116,3 +217,22 @@ jobs:
             --payload '{"cli":"migrate --force --no-interaction"}' \
             /tmp/migrate-out.json
           cat /tmp/migrate-out.json
+
+      - name: Resolve HttpApiUrl for smoke tests
+        id: api_url
+        run: |
+          set -euo pipefail
+          URL=$(aws cloudformation describe-stacks \
+            --stack-name "$SAM_STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='HttpApiUrl'].OutputValue" \
+            --output text)
+          if [ -z "$URL" ] || [ "$URL" = "None" ]; then
+            echo "::error::HttpApiUrl stack output missing."
+            exit 1
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Post-deploy smoke tests
+        env:
+          API_BASE: ${{ steps.api_url.outputs.url }}
+        run: bash scripts/post-deploy-smoke.sh

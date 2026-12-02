@@ -12,3 +12,4 @@ alwaysApply: true
 - User-facing strings go through Laravel `__()` / lang files for `en`, `fr`, `pt_BR`, `it`, `es`.
 - Stable JSON field names stay English (`base_stats.attack`, `image_url`).
 - Do not use destructive DB commands (`migrate:fresh`, volume deletes) unless explicitly requested.
+- Production AWS deploys follow `.cursor/rules/90-aws-cicd.mdc` (CI-gated `main` only; migrations opt-in).

@@ -1,0 +1,15 @@
+---
+description: AWS CI/CD deploy safety for Battle Arena API
+alwaysApply: true
+---
+
+# AWS CI/CD
+
+- Production deploys run from `.github/workflows/deploy-aws.yml` only.
+- Auto-deploy triggers only after the **CI** workflow succeeds on **`main`** (`workflow_run`, upstream `push`). Never from pull requests or feature branches.
+- Deploy the exact CI-validated commit (`workflow_run.head_sha` / manual `github.sha`). Skip outdated CI completions when `main` has moved.
+- Keep `workflow_dispatch` for manual deploys. Migrations stay opt-in on manual dispatch only — never auto-migrate.
+- Preserve OIDC (`AWS_API_DEPLOY_ROLE_ARN`), SAM overrides (`AWS_API_SAM_PARAMETER_OVERRIDES`), and existing IAM/SSM/S3. Do not add paid AWS services for deploy.
+- One production deploy at a time (`concurrency: deploy-aws-api`, `cancel-in-progress: false`).
+- Post-deploy smoke: `scripts/post-deploy-smoke.sh` against stack `HttpApiUrl`.
+- `workflow_run` hardening: verify conclusion/event/branch/repo; do not consume untrusted CI artifacts; do not check out PR head code into a privileged deploy job.

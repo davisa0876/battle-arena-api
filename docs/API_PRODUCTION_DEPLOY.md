@@ -39,7 +39,7 @@ SAM_PARAMS='…paste overrides…' bash scripts/validate-sam-parameter-overrides
 3. Private S3 **profiles** bucket exists (not the public web hosting bucket) and is writable by the future API role for `profiles/*`.
 4. `BattleArena-Api-Deploy` trust `sub` = `repo:davisa0876@136485069/battle-arena-api@1469337017:ref:refs/heads/main`.
 5. Deploy role can: CloudFormation on `battle-arena-api`, SAM artifact S3, IAM create/pass stack roles, Lambda + HTTP API + log groups, optional `lambda:InvokeFunction` on `battle-arena-api-migrate`.
-6. Merge does **not** deploy. Run **Actions → Deploy API to AWS** on `main` only.
+6. After variables are set, a green **CI** run on a **push** to `main` auto-deploys that commit. Pull requests never deploy. Manual **Actions → Deploy API to AWS** remains available; **run_migrations** is manual-only.
 
 ## IAM notes (avoid first-deploy failures)
 
@@ -58,12 +58,21 @@ SAM_PARAMS='…paste overrides…' bash scripts/validate-sam-parameter-overrides
 | S3 | Private profiles bucket name in `AssetsBucketName`; no access keys in env |
 | CloudFront | Prefer `AppUrl`/`FrontendOrigins`/`SanctumStatefulDomains` = `d1khw7zf8fdoya.cloudfront.net` after `/api*` behaviours exist; until then API is reachable at stack `HttpApiUrl` output |
 
+## CI/CD behaviour
+
+| Trigger | Deploys? | Migrations |
+|---|---|---|
+| Push to `main` + CI success | Yes (exact CI SHA; skips if `main` moved) | No |
+| Pull request CI | No | No |
+| Feature branch | No | No |
+| `workflow_dispatch` on `main` | Yes | Only if **run_migrations** checked |
+
+Post-deploy: `scripts/post-deploy-smoke.sh` against stack `HttpApiUrl` (`/api/health`, `/api/documentation`, `/api/swagger.json`, JSON 404 envelope).
+
 ## Deploy checklist
 
-1. Set the two GitHub variables above.
+1. Set the two GitHub variables above (include `OpenApiServerUrl`).
 2. Confirm APP_KEY + Resend parameters exist.
-3. `sam validate --lint` / CI green on `main`.
-4. Actions → **Deploy API to AWS** (optional **run_migrations** once).
-5. Note `HttpApiUrl` output; smoke `GET {HttpApiUrl}/api/health`.
-6. Confirm Swagger: `GET {HttpApiUrl}/api/documentation` and `GET {HttpApiUrl}/api/swagger.json` (set `OpenApiServerUrl` to that origin).
-7. Wire CloudFront `/api*` + `/sanctum*` to that origin (CP-08); re-check cookie login.
+3. Merge to `main` with green CI **or** Actions → **Deploy API to AWS** (optional **run_migrations** once on manual runs).
+4. Confirm workflow smoke passed; note `HttpApiUrl`.
+5. Wire CloudFront `/api*` + `/sanctum*` to that origin (CP-08); re-check cookie login.
