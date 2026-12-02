@@ -17,6 +17,10 @@ use DomainException;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Str;
 
+/**
+ * Handles the player's reaction to the opponent's committed counterattack, with the same locking,
+ * idempotency and version rules as {@see SubmitPveAttackService}.
+ */
 final class SubmitPveDefenseService
 {
     public function __construct(
@@ -28,7 +32,12 @@ final class SubmitPveDefenseService
     ) {}
 
     /**
+     * Resolves the pending attack, persists it and finalizes the match if the player faints.
+     *
+     * @param  string  $defense  a DefenseType value, case-insensitive
      * @return array{battle: PveBattle, events: list<array<string, mixed>>, reward: ?array}
+     *
+     * @throws PveBattleException
      */
     public function submit(
         User $user,

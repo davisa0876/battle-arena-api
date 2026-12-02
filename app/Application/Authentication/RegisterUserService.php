@@ -53,6 +53,7 @@ class RegisterUserService
                 return $user;
             });
         } catch (UniqueConstraintViolationException) {
+            // Request validation can race: the unique indexes on email and handle are the real guarantee.
             throw ValidationException::withMessages([
                 'email' => [__('api.registration_conflict')],
             ]);

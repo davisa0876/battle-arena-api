@@ -8,6 +8,9 @@ use Illuminate\Contracts\Auth\PasswordBroker;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
+/**
+ * Password reset through Laravel's broker, written to avoid account enumeration on the request step.
+ */
 class PasswordRecoveryService
 {
     public function __construct(

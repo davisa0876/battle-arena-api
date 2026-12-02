@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Stored response of an idempotent lobby request.
+ */
 class PvpRequestReplay extends Model
 {
     use HasUuids;

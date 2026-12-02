@@ -9,6 +9,9 @@ use App\Domain\Battle\Models\BattleEventRecord;
 use App\Domain\Battle\Models\PveBattle;
 use App\Models\User;
 
+/**
+ * Owner-scoped reads of PvE battles. A foreign battle is reported as not found, so ids cannot be probed.
+ */
 final class GetPveBattleService
 {
     public function ownedBattle(User $user, string $battleId): PveBattle

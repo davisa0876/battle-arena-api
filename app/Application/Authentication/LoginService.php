@@ -11,6 +11,9 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
+/**
+ * Authentication for both client kinds: cookie sessions for the web, personal access tokens for mobile.
+ */
 class LoginService
 {
     public function __construct(
@@ -74,6 +77,7 @@ class LoginService
             return;
         }
 
+        // The guard may report a non-persisted token (or none) even though a bearer token was sent.
         $bearer = $request->bearerToken();
         if (is_string($bearer) && $bearer !== '') {
             PersonalAccessToken::findToken($bearer)?->delete();

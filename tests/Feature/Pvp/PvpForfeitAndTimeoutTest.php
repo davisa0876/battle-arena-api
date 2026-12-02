@@ -19,6 +19,9 @@ use Tests\Support\EnablesPvp;
 use Tests\Support\MakesPlayers;
 use Tests\TestCase;
 
+/**
+ * Terminal paths without combat: forfeit and deadline expiry, which settle with zero XP.
+ */
 class PvpForfeitAndTimeoutTest extends TestCase
 {
     use EnablesPvp;

@@ -50,6 +50,10 @@ final class BattleEngine
     /**
      * Player recovers stamina and skips the attack turn when moves still have PP but none are affordable.
      * Advances to awaiting_player_defense so the application layer can attach the AI counterattack.
+     *
+     * @param  int  $rngCursor  passed through unchanged: skipping draws no randomness
+     *
+     * @throws DomainException when not awaiting the player's attack, or recover-skip is not allowed
      */
     public function resolvePlayerRecoverSkipAttack(BattleState $state, int $rngCursor): BattleTransition
     {
@@ -104,6 +108,9 @@ final class BattleEngine
 
     /**
      * Resolves the opponent's previously committed counterattack against the player's defense.
+     * This is the entry point the application layer uses for the second half of a round.
+     *
+     * @throws DomainException when no attack is pending or the player cannot afford the defense
      */
     public function resolveCommittedAttack(
         BattleState $state,
@@ -153,6 +160,12 @@ final class BattleEngine
         return $this->exchange($state, CombatSide::Player, $moveSlot, $move, $defense, $random, $chart);
     }
 
+    /**
+     * Runs the shared exchange and applies the PvE phase rules on top of it.
+     *
+     * A round is one player attack followed by one opponent counterattack, so the round counter only
+     * advances after the opponent's half. A faint ends the match immediately.
+     */
     private function exchange(
         BattleState $state,
         CombatSide $attackerSide,
@@ -209,6 +222,7 @@ final class BattleEngine
             phase: $phase,
             round: $round,
             version: $state->version + 1,
+            // The exchange works in attacker/defender terms; map the results back onto the fixed slots.
             player: $attackerSide === CombatSide::Player ? $attacker : $defender,
             opponent: $attackerSide === CombatSide::Opponent ? $attacker : $defender,
             lastEventSequence: $sequence,

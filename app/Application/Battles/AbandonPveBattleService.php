@@ -26,7 +26,12 @@ final class AbandonPveBattleService
     ) {}
 
     /**
+     * Forfeits one battle. Safe to repeat: a finished battle is only checked for completion.
+     * An abandonment never grants XP, so `reward` is null for it.
+     *
      * @return array{battle: PveBattle, reward: ?array}
+     *
+     * @throws PveBattleException when the battle does not exist or belongs to someone else
      */
     public function abandon(User $user, string $battleId): array
     {
@@ -75,6 +80,10 @@ final class AbandonPveBattleService
         });
     }
 
+    /**
+     * Writes the terminal state directly, bypassing the engine: no resources change and no RNG is
+     * drawn. The caller must hold the row lock.
+     */
     private function finishAsLoss(PveBattle $battle): void
     {
         $sequence = (int) ($battle->events()->max('sequence') ?? 0);

@@ -27,6 +27,9 @@ final class BattleStateMapper
         private readonly PveRulesProvider $rulesProvider,
     ) {}
 
+    /**
+     * Rehydrates the engine state from the battle row, its combatants and the rules snapshot.
+     */
     public function toDomain(PveBattle $battle): BattleState
     {
         $battle->loadMissing(['combatants.moves']);
@@ -55,6 +58,10 @@ final class BattleStateMapper
         );
     }
 
+    /**
+     * Persists the engine's next state and appends its events. Opens no transaction of its own:
+     * callers wrap it in the one that holds the battle row lock.
+     */
     public function applyTransition(PveBattle $battle, BattleTransition $transition): void
     {
         $state = $transition->nextState;
@@ -108,6 +115,9 @@ final class BattleStateMapper
         ]);
     }
 
+    /**
+     * Only HP, stamina and PP change during a match; stats, types and level stay as snapshotted.
+     */
     private function syncCombatant(PveBattle $battle, CombatantSnapshot $snapshot): void
     {
         /** @var BattleCombatant $row */
@@ -130,6 +140,9 @@ final class BattleStateMapper
         }
     }
 
+    /**
+     * The dedicated PP and stamina-cost columns override the values embedded in the JSON move snapshot.
+     */
     private function combatantToSnapshot(BattleCombatant $row, CombatSide $side): CombatantSnapshot
     {
         $moves = $row->moves->sortBy('slot')->values()->map(

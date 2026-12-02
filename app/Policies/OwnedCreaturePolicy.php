@@ -5,6 +5,9 @@ namespace App\Policies;
 use App\Domain\OwnedCreatures\Models\OwnedCreature;
 use App\Models\User;
 
+/**
+ * Owned creatures are only viewable and selectable by their owner.
+ */
 class OwnedCreaturePolicy
 {
     public function view(User $user, OwnedCreature $owned): bool

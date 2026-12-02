@@ -32,6 +32,7 @@ class AvatarUploadService
         $processed = $this->processor->process((string) $file->get());
 
         $diskName = (string) $this->config->get('game.avatar.disk', 'profiles_local');
+        // A new random name per upload lets avatar responses be cached as immutable.
         $path = 'avatars/'.Str::lower((string) Str::ulid()).'.'.$processed->extension;
 
         try {

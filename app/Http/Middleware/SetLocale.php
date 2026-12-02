@@ -6,6 +6,10 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Negotiates the response language from Accept-Language and echoes it in Content-Language, adding
+ * Vary so caches keep languages apart.
+ */
 class SetLocale
 {
     /**
@@ -36,6 +40,9 @@ class SetLocale
         return $response;
     }
 
+    /**
+     * Picks the supported locale with the highest q value, defaulting to English.
+     */
     private function negotiate(?string $header): string
     {
         if ($header === null || trim($header) === '') {

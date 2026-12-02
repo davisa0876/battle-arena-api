@@ -7,8 +7,8 @@ use App\Models\User;
 use Illuminate\Contracts\Config\Repository as Config;
 
 /**
- * Mode eligibility from trainer level. Battle modes are not playable yet;
- * this policy exists so future endpoints can reject under-level players.
+ * Mode eligibility from trainer level (`game.battle.*_min_trainer_level`). Level only:
+ * the PvP feature switch is enforced separately by PvpFeatureGate.
  */
 class BattleEligibilityPolicy
 {

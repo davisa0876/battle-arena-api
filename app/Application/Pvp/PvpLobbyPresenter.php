@@ -7,6 +7,10 @@ use App\Domain\Pvp\Models\PvpRoom;
 use App\Domain\Pvp\Models\PvpRoomMember;
 use App\Models\User;
 
+/**
+ * Viewer-specific shape of rooms and invitations, including the actions the viewer may take.
+ * Opponent selections are revealed only after both are locked.
+ */
 final class PvpLobbyPresenter
 {
     /**

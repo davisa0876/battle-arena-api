@@ -12,6 +12,10 @@ use App\Domain\Catalog\Enums\CatalogImportStatus;
 use Illuminate\Console\Command;
 use Throwable;
 
+/**
+ * One bounded step of the production national import. A workflow invokes it repeatedly and reads the
+ * final BA_STATUS line to decide whether to continue.
+ */
 final class ImportNationalCreaturesBatchCommand extends Command
 {
     protected $signature = 'catalog:import-national-batch
@@ -35,6 +39,7 @@ final class ImportNationalCreaturesBatchCommand extends Command
                 resolveEvolutionsWhenComplete: true,
             );
         } catch (Throwable $exception) {
+            // Record the failure without losing the counters or the permanent-skip list.
             $existing = $progress->get(CatalogImportCheckpointKey::CreaturesNational);
             $progress->remember(
                 CatalogImportCheckpointKey::CreaturesNational,

@@ -8,6 +8,10 @@ use Illuminate\Contracts\Redis\Factory as RedisFactory;
 use Illuminate\Support\Carbon;
 use RuntimeException;
 
+/**
+ * Issues the short-lived ticket a client presents when opening a WebSocket, so the API token never
+ * reaches the gateway URL. Only the SHA-256 of the ticket is stored in Redis, with a TTL.
+ */
 final class IssueRealtimeTicketService
 {
     public function __construct(

@@ -18,6 +18,7 @@ final readonly class BattleState
         public string $id,
         public BattlePhase $phase,
         public int $round,
+        // Optimistic-concurrency counter: +1 per persisted transition; clients echo it back.
         public int $version,
         public BattleRules $rules,
         public CombatantSnapshot $player,

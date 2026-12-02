@@ -26,6 +26,11 @@ use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
+/**
+ * Authoritative PvP flow from creature selection to the end of a battle. Each mutation runs in a
+ * database transaction under row locks and checks a client-supplied version. Realtime messages are
+ * only hints; clients reload state over REST.
+ */
 final class PvpCombatService
 {
     public function __construct(
@@ -41,6 +46,9 @@ final class PvpCombatService
     ) {}
 
     /**
+     * Sets or replaces the caller's selection until it is locked by ready().
+     *
+     * @param  string|null  $idempotencyKey  currently unused; duplicates are rejected by the room version
      * @return array{status:int, body:array<string, mixed>}
      */
     public function selectCreature(User $user, string $roomId, int $ownedCreatureId, int $expectedRoomVersion, ?string $idempotencyKey): array
@@ -106,6 +114,13 @@ final class PvpCombatService
     }
 
     /**
+     * Locks the caller's selection and, once both members are locked, creates the battle.
+     *
+     * The room lock serializes the two players' calls, so only one of them creates the battle.
+     * Trainer level, owned creatures, combatants, rules and reward amounts are read and snapshotted
+     * at that moment.
+     *
+     * @param  string|null  $idempotencyKey  currently unused; the room version and status guard repeats
      * @return array{status:int, body:array<string, mixed>}
      */
     public function ready(User $user, string $roomId, int $expectedRoomVersion, ?string $idempotencyKey): array
@@ -202,6 +217,8 @@ final class PvpCombatService
             $guestSnap = $this->combatants->fromOwned($guestOwned, CombatSide::Opponent);
 
             $seed = (string) Str::uuid();
+            // The coin flip for the first attacker is the first draw of the battle RNG, so the stored cursor
+            // starts past it.
             $rng = SeededRandomSource::fromSeed((int) sprintf('%u', crc32($seed)), 0);
             $hostFirst = $rng->nextInt(1, 2) === 1;
             $attackerId = $hostFirst ? $hostId : $guestId;
@@ -294,6 +311,8 @@ final class PvpCombatService
     }
 
     /**
+     * Catch-up feed for clients that missed realtime hints; capped at 200 events per call.
+     *
      * @return array{status:int, body:array<string, mixed>}
      */
     public function listEvents(User $user, string $battleId, int $afterSequence = 0): array
@@ -325,7 +344,13 @@ final class PvpCombatService
     }
 
     /**
+     * Attacker's half of a turn: commits a move (resolved later by defend()) or recover-skips.
+     * Exactly one of $moveId, $basicStrike or $recover must be given. Idempotent per
+     * (battle, user, key).
+     *
      * @return array{status:int, body:array<string, mixed>}
+     *
+     * @throws PvpLobbyException
      */
     public function attack(
         User $user,
@@ -423,7 +448,12 @@ final class PvpCombatService
     }
 
     /**
+     * Defender's half of a turn: resolves the committed attack, advances the RNG cursor and, on a
+     * knockout, awards XP and closes the room in the same transaction.
+     *
      * @return array{status:int, body:array<string, mixed>}
+     *
+     * @throws PvpLobbyException
      */
     public function defend(User $user, string $battleId, string $defense, int $expectedVersion, string $idempotencyKey): array
     {
@@ -578,6 +608,10 @@ final class PvpCombatService
         ];
     }
 
+    /**
+     * Locks the room, then the battle. The scheduled timeout adjudication takes these locks in the
+     * opposite order (battle first, room when closing it).
+     */
     private function lockBattleWithRoom(string $battleId): PvpBattle
     {
         $battle = PvpBattle::query()->whereKey($battleId)->first();
@@ -589,6 +623,12 @@ final class PvpCombatService
         return PvpBattle::query()->whereKey($battleId)->lockForUpdate()->firstOrFail();
     }
 
+    /**
+     * Rejects an action that arrives after the deadline when adjudication is enabled.
+     *
+     * Note: this runs inside the caller's transaction and then throws, so the timeout recorded here is
+     * rolled back with it. The scheduled adjudication command is what persists a timeout.
+     */
     private function rejectIfTimedOut(PvpBattle $battle): void
     {
         $rewards = $this->deadlines->resolveIfOverdue($battle);
@@ -720,6 +760,9 @@ final class PvpCombatService
         return null;
     }
 
+    /**
+     * Hint only: carries identifiers and counters, never battle state.
+     */
     private function publishBattleChanged(PvpBattle $battle): void
     {
         $this->publisher->publish('pvp.battle.changed', [

@@ -33,6 +33,10 @@ final class CombatantFactory
         return $this->fromCreature($creature, (int) $owned->level, $side);
     }
 
+    /**
+     * Builds a fresh combatant at full HP and stamina, with effective stats derived from the catalog
+     * base stats at the given level.
+     */
     public function fromCreature(Creature $creature, int $level, CombatSide $side): CombatantSnapshot
     {
         $creature->loadMissing('types');
@@ -79,6 +83,10 @@ final class CombatantFactory
     }
 
     /**
+     * Moves learnable in the configured version group, level-up moves first by learn level.
+     * Only damaging, MVP-supported moves qualify, and the limit counts qualifying moves only.
+     * The creature's level does not filter the learnset.
+     *
      * @param  array{base: int, per_step: int, power_step: int, min: int, max: int}  $formula
      * @return list<MoveSnapshot>
      */
@@ -149,6 +157,9 @@ final class CombatantFactory
     }
 
     /**
+     * Returns null for moves the engine cannot execute (status moves, no power, unsupported).
+     * A null catalog accuracy is treated as 100 (never misses).
+     *
      * @param  array{base: int, per_step: int, power_step: int, min: int, max: int}  $formula
      */
     private function snapshotFromMove(?Move $move, array $formula): ?MoveSnapshot

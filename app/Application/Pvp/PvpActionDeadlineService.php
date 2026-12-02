@@ -8,6 +8,10 @@ use App\Domain\Pvp\Models\PvpBattle;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Per-action turn deadlines. Deadlines are always recorded; they are only enforced when PvP and
+ * `pvp.turn_timeout.enabled` are both on. Whoever owes the next action loses on timeout.
+ */
 final class PvpActionDeadlineService
 {
     public function __construct(
@@ -25,6 +29,10 @@ final class PvpActionDeadlineService
         return PvpFeatureGate::enabled() && (bool) config('pvp.turn_timeout.enabled', false);
     }
 
+    /**
+     * Restarts the clock for whoever must act in the current phase, recording the phase and version
+     * the deadline belongs to.
+     */
     public function refreshDeadline(PvpBattle $battle, ?Carbon $now = null): void
     {
         if ($battle->isFinished()) {

@@ -20,6 +20,13 @@ use App\Models\User;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Str;
 
+/**
+ * Creates a PvE match: checks eligibility, forfeits any active match, snapshots both combatants
+ * and the rules, and records the opening event.
+ *
+ * Combat inputs other than the type chart are frozen into the battle rows, so later catalog or
+ * config changes do not alter a running match.
+ */
 final class StartPveBattleService
 {
     public function __construct(
@@ -32,7 +39,13 @@ final class StartPveBattleService
     ) {}
 
     /**
+     * The forfeit of earlier matches and the creation of the new one share a transaction: if creation
+     * fails, the old match stays active. Not idempotent; every successful call creates a new match.
+     *
+     * @param  string|null  $difficulty  defaults to `game.pve.default_difficulty`
      * @return array{battle: PveBattle, state: BattleState}
+     *
+     * @throws PveBattleException when the trainer, difficulty, owned creature or opponent pool is invalid
      */
     public function start(User $user, int $ownedCreatureId, ?string $difficulty = null): array
     {
@@ -71,6 +84,7 @@ final class StartPveBattleService
 
             $rules = $this->rules->rules();
             $battleId = (string) Str::uuid();
+            // Server-side only: knowing the seed would let a client predict every roll.
             $seed = bin2hex(random_bytes(16));
 
             $battle = PveBattle::query()->create([
@@ -101,13 +115,17 @@ final class StartPveBattleService
                     'rules_version' => $rules->rulesVersion,
                 ]),
             ]);
-            // Align last sequence with the started event without bumping version.
+            // Reload so the returned model and domain state reflect the rows written above.
             $battle->refresh();
 
             return ['battle' => $battle->fresh(['combatants.moves', 'events']), 'state' => $this->mapper->toDomain($battle->fresh(['combatants.moves']))];
         });
     }
 
+    /**
+     * Random opponent from the configured slugs, avoiding a mirror match when the pool allows it.
+     * This pick is not drawn from the match's seeded RNG.
+     */
     private function pickOpponentCreature(int $excludeCreatureId): Creature
     {
         $slugs = $this->rules->opponentCreatureSlugs();

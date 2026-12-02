@@ -7,6 +7,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Second pass of a chunked import: links evolutions once the referenced species exist.
+ */
 class ResolveCreatureEvolutionsJob implements ShouldQueue
 {
     use Queueable;

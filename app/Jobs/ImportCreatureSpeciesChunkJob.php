@@ -7,6 +7,10 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Queued import of a slice of species. Evolution links are not resolved here, since a parent may
+ * live in another chunk; {@see ResolveCreatureEvolutionsJob} does that afterwards.
+ */
 class ImportCreatureSpeciesChunkJob implements ShouldQueue
 {
     use Queueable;

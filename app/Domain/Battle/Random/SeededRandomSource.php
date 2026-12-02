@@ -26,7 +26,8 @@ final class SeededRandomSource implements RandomSource
     ) {}
 
     /**
-     * Start from a seed and fast-forward $cursor draws.
+     * Start from a seed and fast-forward $cursor draws. Cost is linear in the cursor, which stays
+     * small because a battle consumes only a few draws per turn.
      */
     public static function fromSeed(int $seed, int $cursor = 0): self
     {

@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * Per-participant settlement of a finished battle, including zero-XP forfeits and timeouts.
+ */
 class PvpBattleReward extends Model
 {
     use HasUuids;

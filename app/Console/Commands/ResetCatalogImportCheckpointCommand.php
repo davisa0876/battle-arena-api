@@ -9,6 +9,9 @@ use App\Application\Catalog\Enums\BatchWorkflowStatus;
 use App\Domain\Catalog\Enums\CatalogImportCheckpointKey;
 use Illuminate\Console\Command;
 
+/**
+ * Clears checkpoints, including permanent-skip lists, so skipped entries are retried.
+ */
 final class ResetCatalogImportCheckpointCommand extends Command
 {
     protected $signature = 'catalog:checkpoint-reset

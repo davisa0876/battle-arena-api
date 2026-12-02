@@ -6,6 +6,9 @@ use App\Domain\Catalog\Enums\CatalogImportCheckpointKey;
 use App\Domain\Catalog\Enums\CatalogImportStatus;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * Resume state of one catalog import stream, keyed by {@see CatalogImportCheckpointKey}.
+ */
 class CatalogImportCheckpoint extends Model
 {
     protected $table = 'catalog_import_checkpoints';

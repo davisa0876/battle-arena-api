@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Tests\TestCase;
 
+/**
+ * Batched production catalog import and its guards, with PokeAPI faked over HTTP.
+ */
 class ProductionCatalogBootstrapTest extends TestCase
 {
     use RefreshDatabase;

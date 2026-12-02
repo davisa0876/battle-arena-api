@@ -190,6 +190,8 @@ return [
         | WebSocket one-time tickets shared with battle-arena-realtime.
         | Empty prefix is intentional so Node GETDEL keys match exactly.
         */
+        // Raw connection shared with battle-arena-realtime (tickets, room grants, presence): no Laravel
+        // key prefix, so both services see identical key names.
         'ws_tickets' => [
             'url' => env('REDIS_URL'),
             'host' => env('REDIS_HOST', '127.0.0.1'),

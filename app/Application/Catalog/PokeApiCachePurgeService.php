@@ -27,6 +27,9 @@ final class PokeApiCachePurgeService
     public const DEFAULT_MAX_KEYS = 50_000;
 
     /**
+     * Cursor-based SCAN, so Redis is never blocked. Dry run by default. `maxKeys` bounds one run;
+     * `truncated` signals that matches remain.
+     *
      * @return array{
      *   scanned: int,
      *   matched: int,
@@ -115,6 +118,7 @@ final class PokeApiCachePurgeService
     }
 
     /**
+     * Prefers UNLINK (asynchronous reclaim) and falls back to DEL where it is unavailable.
      * Accepts Laravel Redis Connection or a test double with the same command surface.
      *
      * @param  list<string>  $keys

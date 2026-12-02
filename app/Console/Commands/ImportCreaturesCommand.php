@@ -9,6 +9,10 @@ use App\Jobs\ResolveCreatureEvolutionsJob;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Bus;
 
+/**
+ * Operator import of creatures, by id list or for the whole national dex (queued chain, or inline
+ * with --sync). Production uses the bounded `catalog:import-national-batch` instead.
+ */
 class ImportCreaturesCommand extends Command
 {
     protected $signature = 'creatures:import

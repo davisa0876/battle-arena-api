@@ -52,6 +52,7 @@ return new class extends Migration
             $table->index(['user_id', 'left_at']);
         });
 
+        // One stored response per (user, operation, key); the unique index settles concurrent first requests.
         Schema::create('pvp_request_replays', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();

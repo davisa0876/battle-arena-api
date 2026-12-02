@@ -11,6 +11,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\MakesPlayers;
 use Tests\TestCase;
 
+/**
+ * End-to-end PvE battles over HTTP against the fixture combat catalog.
+ */
 class PveBattleFlowTest extends TestCase
 {
     use MakesPlayers;

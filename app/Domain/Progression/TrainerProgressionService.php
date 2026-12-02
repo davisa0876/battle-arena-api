@@ -139,6 +139,8 @@ class TrainerProgressionService
                 fn (): XpAwardResult => $this->applyAward($user, $amount, $sourceType, $sourceReference, $idempotencyKey)
             );
         } catch (UniqueConstraintViolationException) {
+            // A concurrent award with the same key won the insert; report its event as a duplicate.
+            // This needs a fresh transaction because the failed one has been rolled back.
             return $this->db->transaction(function () use ($user, $idempotencyKey): XpAwardResult {
                 $progress = $this->lockedProgress($user);
 
@@ -147,6 +149,10 @@ class TrainerProgressionService
         }
     }
 
+    /**
+     * Must run inside a transaction. The progress row lock serializes awards per trainer, and the
+     * level is always recomputed from total XP rather than incremented.
+     */
     private function applyAward(
         User $user,
         int $amount,

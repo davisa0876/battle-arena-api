@@ -29,6 +29,7 @@ final readonly class CombatantSnapshot
         public int $staminaCurrent,
         public int $staminaMax,
         public array $stats,
+        // The list index is the move slot referenced by intents and persisted move rows.
         public array $moves,
     ) {
         if ($level < 1) {

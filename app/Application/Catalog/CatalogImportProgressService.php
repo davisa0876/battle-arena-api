@@ -9,9 +9,15 @@ use App\Domain\Catalog\Enums\CatalogImportStatus;
 use App\Domain\Catalog\Models\CatalogImportCheckpoint;
 use Illuminate\Support\Carbon;
 
+/**
+ * Persists one checkpoint row per import stream in PostgreSQL, so progress and skip lists survive
+ * Lambda invocations and do not depend on Redis.
+ */
 final class CatalogImportProgressService
 {
     /**
+     * Upserts the checkpoint. `meta` is replaced, not merged: callers must carry skip lists forward.
+     *
      * @param  array<string, mixed>  $meta
      */
     public function remember(
@@ -53,6 +59,9 @@ final class CatalogImportProgressService
         return $checkpoint;
     }
 
+    /**
+     * Deletes the checkpoint, including its permanent-skip list. Imported data is untouched.
+     */
     public function reset(CatalogImportCheckpointKey|string $key): void
     {
         $keyEnum = $key instanceof CatalogImportCheckpointKey

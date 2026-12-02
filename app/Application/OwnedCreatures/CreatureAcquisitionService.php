@@ -18,6 +18,9 @@ use Illuminate\Support\Str;
 
 /**
  * Acquires catalog creatures into a trainer's collection, consuming stage entitlements.
+ *
+ * Acquisitions are serialized per trainer by locking the user row, and recorded in a ledger that
+ * carries the idempotency key. Unique indexes back both guarantees.
  */
 class CreatureAcquisitionService
 {
@@ -65,6 +68,9 @@ class CreatureAcquisitionService
     }
 
     /**
+     * Replaying a key returns the creature it originally produced. Except for starters, where a
+     * non-empty collection is rejected first.
+     *
      * @throws StarterSelectionException
      * @throws CreatureSelectionException
      */

@@ -15,7 +15,14 @@ use DomainException;
 final class CombatExchangeCalculator
 {
     /**
+     * Resolves a single attack against a chosen defense. Inputs are immutable; updated copies are returned.
+     *
      * @param  int|null  $moveSlot  null => basic_strike
+     * @param  int  $eventSequence  last sequence already used; new events continue from it
+     * @param  int  $round  PvE round or PvP turn number, only echoed into the AttackStarted payload
+     * @param  bool  $emitAttackStarted  false when the attack was already announced at commit time (PvP)
+     *
+     * @throws DomainException when either side cannot afford its action; nothing is spent in that case
      */
     public function resolve(
         CombatantSnapshot $attacker,
@@ -35,6 +42,7 @@ final class CombatExchangeCalculator
 
         $this->assertCanAttack($attacker, $moveSlot, $move);
 
+        // Both affordability checks run before any resource changes or random draws.
         $defenseCost = $rules->defenseStaminaCost($defenseType);
         if (! ResourceCalculator::canAfford($defender->staminaCurrent, $defenseCost)) {
             throw new DomainException("Not enough stamina for {$defenseType->value}.");
@@ -58,6 +66,8 @@ final class CombatExchangeCalculator
             ]);
         }
 
+        // Order matters: the attacker pays first, then the defender pays (and recovers), then the hit
+        // is rolled. PP and stamina are consumed even when the attack later misses or is dodged.
         $staminaBefore = $attacker->staminaCurrent;
         $staminaAfter = ResourceCalculator::applySpend($staminaBefore, $move->staminaCost, $attacker->staminaMax);
         $attacker = $attacker->withStamina($staminaAfter);
@@ -126,6 +136,8 @@ final class CombatExchangeCalculator
         }
         $defender = $defender->withStamina($defStamina);
 
+        // Accuracy is rolled before dodge, and each draw happens only if it can change the result.
+        // Adding, removing or reordering draws would change how an in-progress match replays its RNG cursor.
         $connected = true;
         if ($move->accuracy < 100) {
             $roll = $random->nextInt(1, 100);
@@ -167,6 +179,7 @@ final class CombatExchangeCalculator
             $defender = $defender->withHp($hpBefore - $result->damage);
             $hpAfter = $defender->hpCurrent;
 
+            // Informational event only: the block multiplier is already included in $result->damage.
             if ($defenseType === DefenseType::Block && ! $result->isImmune) {
                 $emit(BattleEventType::DamageBlocked, $defenderSide, $attackerSide, [
                     'move_slug' => $move->slug,
@@ -228,7 +241,11 @@ final class CombatExchangeCalculator
     }
 
     /**
-     * @param  int|null  $moveSlot
+     * Also used by PvP to validate an attack at commit time, before any resource is spent.
+     *
+     * @param  int|null  $moveSlot  null => basic_strike, permitted only when no equipped move is usable
+     *
+     * @throws DomainException
      */
     public function assertCanAttack(CombatantSnapshot $attacker, ?int $moveSlot, MoveSnapshot $move): void
     {

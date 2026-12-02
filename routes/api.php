@@ -33,6 +33,7 @@ use App\Http\Controllers\ReadyController;
 use App\Http\Middleware\EnsurePvpEnabled;
 use Illuminate\Support\Facades\Route;
 
+// /health is liveness only; /ready also checks PostgreSQL and Redis.
 Route::get('/health', HealthController::class);
 Route::get('/ready', ReadyController::class);
 
@@ -93,7 +94,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
 
     // Every PvP route sits behind the master switch (game.features.pvp).
     Route::middleware(EnsurePvpEnabled::class)->group(function (): void {
-        // Phase 5B.1 — private PvP lobbies / invitations (no combat)
+        // Phase 5B.1 — private PvP lobbies and invitations
         Route::post('/pvp/rooms', CreateRoomController::class)
             ->middleware('throttle:pvp-mutations');
         Route::get('/pvp/online', \App\Http\Controllers\Api\Pvp\ListOnlineOpponentsController::class)

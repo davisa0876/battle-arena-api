@@ -85,6 +85,13 @@ final class ProductionRuntimeGuard
     }
 
     /**
+     * Requirements of the serverless production topology: Neon over TLS (pooled, so no search_path
+     * startup option), Upstash over TLS on database 0 with namespaced keys, synchronous queue (no
+     * worker), Lambda realtime delivery (no long-lived subscriber), S3 through the execution role
+     * and Resend mail. Secrets must have been resolved from SSM by bref-ssm.
+     *
+     * Failure messages name settings only, never values.
+     *
      * @return list<string>
      */
     private function applicationFailures(): array
@@ -243,6 +250,9 @@ final class ProductionRuntimeGuard
         return $scheme !== 'rediss';
     }
 
+    /**
+     * Reads the process environment directly; these flags are not exposed through config().
+     */
     private function raw(string $key): ?string
     {
         if (array_key_exists($key, $_ENV)) {

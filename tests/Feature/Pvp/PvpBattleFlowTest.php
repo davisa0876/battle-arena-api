@@ -16,6 +16,9 @@ use Tests\Support\EnablesPvp;
 use Tests\Support\MakesPlayers;
 use Tests\TestCase;
 
+/**
+ * End-to-end PvP match over HTTP, from invitation to a single XP settlement. Redis publishing is faked.
+ */
 class PvpBattleFlowTest extends TestCase
 {
     use EnablesPvp;

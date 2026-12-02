@@ -31,6 +31,10 @@ final class CombatMovesImportService
     ) {}
 
     /**
+     * Failures are contained per creature and classified: permanent ones (missing at the provider,
+     * or nothing usable for the version group) may be skipped for good, all others must be retried.
+     * `errors` is truncated to 50 entries.
+     *
      * @param  list<string>|null  $slugs
      * @return array{
      *   source: string,
@@ -70,6 +74,7 @@ final class CombatMovesImportService
             $query->whereIn('slug', $slugs);
         }
 
+        // Keyset chunking keeps memory flat; returning false from the callback stops at the limit.
         $query->chunkById(50, function ($chunk) use (
                 $versionGroup,
                 $creatureLimit,

@@ -9,6 +9,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
+/**
+ * Private two-player lobby: waiting_for_guest -> ready -> in_battle -> closed.
+ */
 class PvpRoom extends Model
 {
     use HasUuids;

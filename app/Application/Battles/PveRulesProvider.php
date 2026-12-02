@@ -8,8 +8,9 @@ use App\Domain\Battle\TypeEffectivenessChart;
 use Illuminate\Contracts\Config\Repository as Config;
 
 /**
- * Translates the `game.pve` configuration into the pure domain {@see BattleRules} and builds the
- * persisted type chart. Matches freeze these at start; they are never re-read for a running match.
+ * Translates the `game.pve` configuration into the pure domain {@see BattleRules} and loads the
+ * persisted type chart. PvP matches use the same rules. The rules are frozen into a match at
+ * start; the chart is not, and is reloaded for each resolution by the match's rules version.
  */
 class PveRulesProvider
 {
@@ -95,8 +96,10 @@ class PveRulesProvider
             'rules_version' => $this->rulesVersion(),
             'stab' => $pve['stab'] ?? 1.5,
             'stamina_max' => $pve['stamina_max'] ?? 100,
+            // Unset config means no damage variance here, unlike BattleRules::defaults() (0.9).
             'random_damage_min' => $pve['random_damage_min'] ?? 1.0,
             'random_damage_max' => $pve['random_damage_max'] ?? 1.0,
+            // Config uses its own key names (per_ten_power, success_chance, *_restore); map them to rule keys.
             'stamina_cost' => array_filter([
                 'base' => $cost['base'] ?? null,
                 'per_step' => $cost['per_ten_power'] ?? null,

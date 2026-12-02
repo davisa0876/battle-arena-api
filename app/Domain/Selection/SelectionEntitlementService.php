@@ -20,6 +20,9 @@ class SelectionEntitlementService
     ) {}
 
     /**
+     * Usage is counted from the acquisition ledger by the stage the creature had when acquired,
+     * and the level is derived from total XP rather than the stored column.
+     *
      * @return list<array{evolution_stage: int, total: int, used: int, remaining: int}>
      */
     public function allowancesFor(User $user, ?PlayerProgress $progress = null): array

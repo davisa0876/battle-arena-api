@@ -7,7 +7,8 @@ return [
     | Private lobby invitations (Phase 5B.1)
     |--------------------------------------------------------------------------
     |
-    | Combat/XP remain disabled. features.pvp in config/game.php stays false.
+    | The whole PvP surface, combat included, stays off unless features.pvp in
+    | config/game.php is enabled (GAME_FEATURE_PVP).
     |
     */
 
@@ -84,6 +85,7 @@ return [
         'batch_size' => (int) env('PVP_TURN_TIMEOUT_BATCH_SIZE', 50),
     ],
 
+    // Only 0 is supported: PvpBattleTerminalService throws on a non-zero value.
     'noncombat' => [
         'win_xp' => (int) env('PVP_NONCOMBAT_WIN_XP', 0),
         'loss_xp' => (int) env('PVP_NONCOMBAT_LOSS_XP', 0),

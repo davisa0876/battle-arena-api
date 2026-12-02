@@ -19,6 +19,10 @@ use PHPUnit\Framework\TestCase;
 use Tests\Unit\Domain\Battle\Support\BattleFixtures;
 use Tests\Unit\Domain\Battle\Support\ScriptedRandomSource;
 
+/**
+ * Pure engine tests. Randomness is scripted, so every draw a scenario consumes must be listed in order;
+ * an unexpected extra draw fails the test.
+ */
 final class BattleEngineTest extends TestCase
 {
     private BattleEngine $engine;

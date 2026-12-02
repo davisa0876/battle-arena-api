@@ -8,6 +8,9 @@ use App\Application\Catalog\Enums\BatchWorkflowStatus;
 use App\Application\Catalog\ProductionCatalogBootstrapService;
 use Illuminate\Console\Command;
 
+/**
+ * Read-only gate after a production import; exits non-zero when the catalog is not usable.
+ */
 final class ValidateProductionCatalogCommand extends Command
 {
     protected $signature = 'catalog:validate-production

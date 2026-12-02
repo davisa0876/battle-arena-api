@@ -5,6 +5,10 @@ namespace Tests\Unit\Scripts;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
+/**
+ * Runs the real migration shell script under bash with a mock console invoker, so no AWS access is
+ * needed. Writes temporary files under storage/framework/testing, which must be writable.
+ */
 class RunAwsMigrationsScriptTest extends TestCase
 {
     #[Test]

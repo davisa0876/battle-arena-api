@@ -32,6 +32,7 @@ return new class extends Migration
             $table->index(['user_id', 'is_locked']);
         });
 
+        // room_id is unique below: a room can never produce a second battle.
         Schema::create('pvp_battles', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->uuid('room_id');
@@ -136,6 +137,7 @@ return new class extends Migration
             $table->index(['battle_id', 'sequence']);
         });
 
+        // Unique (battle, user) and idempotency key: each participant is settled once.
         Schema::create('pvp_battle_rewards', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->uuid('battle_id');

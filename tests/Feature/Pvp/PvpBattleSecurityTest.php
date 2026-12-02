@@ -15,6 +15,9 @@ use Tests\Support\EnablesPvp;
 use Tests\Support\MakesPlayers;
 use Tests\TestCase;
 
+/**
+ * Authorization, ownership and information-hiding rules of PvP over the HTTP API.
+ */
 class PvpBattleSecurityTest extends TestCase
 {
     use EnablesPvp;
@@ -166,6 +169,7 @@ class PvpBattleSecurityTest extends TestCase
             ->postJson("/api/pvp/rooms/{$roomId}/ready", ['expected_room_version' => $roomVersion])
             ->assertOk();
 
+        // Requests run sequentially: this covers replay safety, not a true race.
         // Same guest ready key replayed must not duplicate battles.
         $key = 'ready-once-guest';
         $first = $this->withHeaders($this->asUser($guest) + ['Idempotency-Key' => $key])

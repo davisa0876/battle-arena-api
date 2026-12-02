@@ -7,6 +7,10 @@ use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
+/**
+ * Serves avatars through the API so the storage bucket can stay private. Storage errors are reported
+ * and look like a missing avatar.
+ */
 class AvatarStreamService
 {
     public function __construct(

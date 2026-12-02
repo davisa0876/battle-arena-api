@@ -17,6 +17,13 @@ final class CompletePveBattleService
         private readonly BattleRewardService $rewards,
     ) {}
 
+    /**
+     * Settles rewards for a finished battle. `reward_processed` short-circuits repeats; the XP
+     * idempotency key in {@see BattleRewardService} is the second line of defense.
+     * Callers hold the battle row lock inside a transaction.
+     * Returns null when the battle is unfinished or was abandoned, otherwise the XP awarded,
+     * trainer levels gained and whether the award was a duplicate.
+     */
     public function completeIfNeeded(User $user, PveBattle $battle): ?array
     {
         if (! $battle->isFinished() || $battle->outcome === null) {

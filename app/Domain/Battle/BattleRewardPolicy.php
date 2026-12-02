@@ -6,8 +6,10 @@ use Illuminate\Contracts\Config\Repository as Config;
 use InvalidArgumentException;
 
 /**
- * Configurable trainer XP rewards for verified completed matches.
- * Draws / forfeits / disconnects are intentionally undefined.
+ * Configurable trainer XP rewards (`game.battle.rewards`) for verified completed matches.
+ *
+ * Only win and loss exist here. Draws are not modelled; abandoned PvE matches and PvP
+ * forfeits/timeouts are settled by their terminal services without asking this policy.
  */
 class BattleRewardPolicy
 {

@@ -7,6 +7,9 @@ namespace App\Infrastructure\External\PokeApi;
 use App\Application\Battles\DTO\ExternalLearnableMoveRef;
 use App\Application\Battles\DTO\ExternalMoveData;
 
+/**
+ * Maps PokeAPI move and learnset payloads into provider-neutral DTOs.
+ */
 final class PokeApiCombatMapper
 {
     private const PROVIDER = 'pokeapi';
@@ -54,6 +57,10 @@ final class PokeApiCombatMapper
     }
 
     /**
+     * Returns the learnset of the requested version group, else of the first fallback group that has
+     * one, else the best entry per move across all groups. Results may therefore come from a
+     * different generation than requested.
+     *
      * @param  array<string, mixed>  $pokemonPayload
      * @return list<ExternalLearnableMoveRef>
      */
@@ -187,6 +194,8 @@ final class PokeApiCombatMapper
     }
 
     /**
+     * Prefers level-up over other learn methods, then the lowest level.
+     *
      * @param  array{method:?string, level:?int}  $candidate
      * @param  array{method:?string, level:?int}  $current
      */

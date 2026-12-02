@@ -6,6 +6,9 @@ use App\Application\Creatures\Contracts\CreatureCatalogProvider;
 use App\Application\Creatures\DTOs\ExternalCreatureData;
 use App\Application\Creatures\Exceptions\CreatureProviderException;
 
+/**
+ * PokeAPI adapter for {@see CreatureCatalogProvider}.
+ */
 final class PokeApiCreatureProvider implements CreatureCatalogProvider
 {
     public function __construct(
