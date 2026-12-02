@@ -2,12 +2,13 @@
 
 namespace Tests\Unit\Config;
 
+use PHPUnit\Framework\TestCase;
 use Symfony\Component\Yaml\Tag\TaggedValue;
 use Symfony\Component\Yaml\Yaml;
-use Tests\TestCase;
 
 /**
  * Guards the security-relevant properties of the deployment definition (template.yaml).
+ * Pure unit test (no Laravel boot) so it runs on checkout-only / host PHP runners.
  */
 class SamTemplateTest extends TestCase
 {
@@ -17,7 +18,7 @@ class SamTemplateTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->template = Yaml::parseFile(base_path('template.yaml'), Yaml::PARSE_CUSTOM_TAGS);
+        $this->template = Yaml::parseFile($this->repoPath('template.yaml'), Yaml::PARSE_CUSTOM_TAGS);
     }
 
     public function test_it_defines_exactly_the_http_console_and_migration_functions(): void
@@ -140,7 +141,7 @@ class SamTemplateTest extends TestCase
 
     public function test_the_php_layer_matches_the_locked_bref_version(): void
     {
-        $versions = json_decode((string) file_get_contents(base_path('vendor/bref/bref/layers.json')), true);
+        $versions = json_decode((string) file_get_contents($this->repoPath('vendor/bref/bref/layers.json')), true);
 
         $this->assertSame(
             'arn:aws:lambda:us-east-1:873528684822:layer:php-84:'.$versions['php-84']['us-east-1'],
@@ -156,6 +157,94 @@ class SamTemplateTest extends TestCase
         $this->assertSame('true', $api['SESSION_SECURE_COOKIE']);
         $this->assertSame('lax', $api['SESSION_SAME_SITE']);
         $this->assertArrayHasKey('SanctumStatefulDomains', $this->template['Parameters']);
+    }
+
+    public function test_effective_env_satisfies_production_runtime_guard_for_each_lambda(): void
+    {
+        $api = $this->effectiveEnv('ApiFunction');
+        $console = $this->effectiveEnv('ConsoleFunction');
+        $migrate = $this->effectiveEnv('MigrateFunction');
+
+        foreach (['ApiFunction' => $api, 'ConsoleFunction' => $console] as $name => $env) {
+            $this->assertApplicationRuntimeGuardEnv($env, $name);
+        }
+
+        // Console must receive the same realtime/public-ws refs as Api (catalog init boots full app).
+        $this->assertSame('!Ref PublicWebSocketUrl', $this->flatten($console['PUBLIC_WS_URL']));
+        $this->assertSame('!Ref RealtimeFunctionName', $this->flatten($console['PVP_REALTIME_LAMBDA_FUNCTION']));
+        $this->assertSame(
+            $this->flatten($api['PUBLIC_WS_URL']),
+            $this->flatten($console['PUBLIC_WS_URL']),
+        );
+        $this->assertSame(
+            $this->flatten($api['PVP_REALTIME_LAMBDA_FUNCTION']),
+            $this->flatten($console['PVP_REALTIME_LAMBDA_FUNCTION']),
+        );
+
+        // Dedicated migrate runtime stays lean and must not inherit app-only secrets.
+        $this->assertSame('migrate', $migrate['BATTLE_ARENA_RUNTIME']);
+        $this->assertSame('array', $migrate['CACHE_STORE']);
+        $this->assertSame('array', $migrate['SESSION_DRIVER']);
+        $this->assertSame('log', $migrate['MAIL_MAILER']);
+        $this->assertSame('profiles_local', $migrate['PROFILES_DISK']);
+        $this->assertSame('false', $migrate['DB_OMIT_SEARCH_PATH']);
+        $this->assertArrayNotHasKey('PUBLIC_WS_URL', $migrate);
+        $this->assertArrayNotHasKey('PVP_REALTIME_LAMBDA_FUNCTION', $migrate);
+        $this->assertArrayNotHasKey('REDIS_URL', $migrate);
+        $this->assertArrayNotHasKey('RESEND_API_KEY', $migrate);
+        $this->assertArrayNotHasKey('APP_KEY', $migrate);
+        $this->assertStringContainsString('bref-ssm:${', $this->flatten($migrate['DB_URL']));
+        $this->assertStringContainsString('DatabaseMigratorUrlParameterName', $this->flatten($migrate['DB_URL']));
+    }
+
+    public function test_console_catalog_runtime_keeps_app_db_redis_and_guard_inputs(): void
+    {
+        $console = $this->effectiveEnv('ConsoleFunction');
+
+        $this->assertSame('true', $console['DB_OMIT_SEARCH_PATH']);
+        $this->assertStringContainsString('DatabaseAppUrlParameterName', $this->flatten($console['DB_URL']));
+        $this->assertStringContainsString('RedisApiUrlParameterName', $this->flatten($console['REDIS_URL']));
+        $this->assertStringContainsString('AppKeyParameterName', $this->flatten($console['APP_KEY']));
+        $this->assertStringContainsString('ResendApiKeyParameterName', $this->flatten($console['RESEND_API_KEY']));
+
+        // Catalog init does not upload avatars or invoke realtime; no S3/lambda invoke IAM needed.
+        $consoleRole = $this->flatten($this->template['Resources']['ConsoleRole']);
+        $this->assertStringNotContainsString('s3:', $consoleRole);
+        $this->assertStringNotContainsString('lambda:InvokeFunction', $consoleRole);
+    }
+
+    /**
+     * @param  array<string, mixed>  $env
+     */
+    private function assertApplicationRuntimeGuardEnv(array $env, string $label): void
+    {
+        $this->assertSame('production', $env['APP_ENV'], $label);
+        $this->assertSame('false', $env['APP_DEBUG'], $label);
+        $this->assertSame('pgsql', $env['DB_CONNECTION'], $label);
+        $this->assertSame('require', $env['DB_SSLMODE'], $label);
+        $this->assertSame('true', $env['DB_OMIT_SEARCH_PATH'], $label);
+        $this->assertSame('predis', $env['REDIS_CLIENT'], $label);
+        $this->assertSame('0', $env['REDIS_DB'], $label);
+        $this->assertSame('0', $env['REDIS_CACHE_DB'], $label);
+        $this->assertSame('battle-arena:laravel:', $env['REDIS_PREFIX'], $label);
+        $this->assertSame('cache:', $env['CACHE_PREFIX'], $label);
+        $this->assertSame('redis', $env['CACHE_STORE'], $label);
+        $this->assertSame('redis', $env['SESSION_DRIVER'], $label);
+        $this->assertSame('sync', $env['QUEUE_CONNECTION'], $label);
+        $this->assertSame('lambda', $env['PVP_REALTIME_DRIVER'], $label);
+        $this->assertSame('profiles', $env['PROFILES_DISK'], $label);
+        $this->assertSame('resend', $env['MAIL_MAILER'], $label);
+        $this->assertSame('!Ref PublicWebSocketUrl', $this->flatten($env['PUBLIC_WS_URL']), $label);
+        $this->assertSame('!Ref RealtimeFunctionName', $this->flatten($env['PVP_REALTIME_LAMBDA_FUNCTION']), $label);
+        $this->assertArrayNotHasKey('AWS_ACCESS_KEY_ID', $env, $label);
+        $this->assertArrayNotHasKey('AWS_SECRET_ACCESS_KEY', $env, $label);
+        $this->assertArrayNotHasKey('AWS_ENDPOINT', $env, $label);
+        $this->assertArrayNotHasKey('BATTLE_ARENA_RUNTIME', $env, $label);
+
+        foreach (['APP_KEY', 'DB_URL', 'REDIS_URL', 'RESEND_API_KEY'] as $secret) {
+            $this->assertArrayHasKey($secret, $env, "{$label} {$secret}");
+            $this->assertStringContainsString('bref-ssm:${', $this->flatten($env[$secret]), "{$label} {$secret}");
+        }
     }
 
     /**
@@ -177,6 +266,19 @@ class SamTemplateTest extends TestCase
         return $this->functions()[$function]['Properties']['Environment']['Variables'];
     }
 
+    /**
+     * SAM merges Globals.Function.Environment.Variables under each function (function wins).
+     *
+     * @return array<string, mixed>
+     */
+    private function effectiveEnv(string $function): array
+    {
+        /** @var array<string, mixed> $globals */
+        $globals = $this->template['Globals']['Function']['Environment']['Variables'];
+
+        return array_merge($globals, $this->env($function));
+    }
+
     private function flatten(mixed $value): string
     {
         if ($value instanceof TaggedValue) {
@@ -188,5 +290,10 @@ class SamTemplateTest extends TestCase
         }
 
         return (string) $value;
+    }
+
+    private function repoPath(string $relative): string
+    {
+        return dirname(__DIR__, 3).DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
     }
 }

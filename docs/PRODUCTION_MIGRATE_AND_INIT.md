@@ -54,7 +54,7 @@ docker compose exec api php artisan migrate
 
 Actions → **Init production catalog data (AWS)** on `main`.
 
-Uses **console** Lambda (app DB + Redis), **not** the migrator Lambda.
+Uses **console** Lambda (app DB + Redis), **not** the migrator Lambda. Console shares Api `ProductionRuntimeGuard` inputs (`PUBLIC_WS_URL`, `PVP_REALTIME_LAMBDA_FUNCTION`, app secrets) so Artisan catalog commands can boot in production.
 
 Order:
 
