@@ -97,6 +97,10 @@ Checkpoints live in PostgreSQL table `catalog_import_checkpoints` (not Redis). I
 3. Re-run **Init production catalog data** — resumes from DB + checkpoints.
 4. Transient infra/provider failures must **not** permanently skip creatures (only true permanent provider failures belong in learnset skip meta).
 
+### Species that can never be imported
+
+A species whose PokéAPI resource returns HTTP 404/410, has no default variety, or has incomplete data is recorded in the `creatures.national` checkpoint (`meta.skipped_species_ids`) and no longer re-selected, so it cannot stall the batch loop. Timeouts, 429, server and infrastructure errors stay retryable. The batch table and `catalog:validate` metrics show the count. To retry skipped species, run `catalog:import-national-batch --reset-checkpoint` (existing creature rows are kept).
+
 ## Redis architecture and cost management
 
 ### Capacity

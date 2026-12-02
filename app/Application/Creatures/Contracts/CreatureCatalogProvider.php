@@ -34,9 +34,10 @@ interface CreatureCatalogProvider
      * Fetch default varieties for the given species IDs (includes evolution metadata).
      *
      * @param  list<int>  $speciesExternalIds
+     * @param  list<int>  $permanentFailureIds  Receives species ids that can never be fetched.
      * @return list<ExternalCreatureData>
      *
      * @throws CreatureProviderException
      */
-    public function fetchBySpeciesExternalIds(array $speciesExternalIds): array;
+    public function fetchBySpeciesExternalIds(array $speciesExternalIds, array &$permanentFailureIds = []): array;
 }

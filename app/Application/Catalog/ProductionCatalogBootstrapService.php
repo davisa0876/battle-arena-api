@@ -39,6 +39,7 @@ final class ProductionCatalogBootstrapService
      *   batch_size: int,
      *   imported: int,
      *   updated: int,
+     *   skipped_species: int,
      *   failed: int,
      *   errors: list<string>
      * }
@@ -57,8 +58,11 @@ final class ProductionCatalogBootstrapService
             ->map(static fn ($id): int => (int) $id)
             ->all();
 
-        $missing = array_values(array_diff($allIds, $presentIds));
-        $present = $total - count($missing);
+        $absent = array_values(array_diff($allIds, $presentIds));
+        $present = $total - count($absent);
+        // Species that can never be imported must not stay at the head of every batch.
+        $skipped = array_values(array_intersect($this->skippedSpeciesIds(), $absent));
+        $missing = array_values(array_diff($absent, $skipped));
 
         if ($missing === []) {
             if ($resolveEvolutionsWhenComplete) {
@@ -71,13 +75,14 @@ final class ProductionCatalogBootstrapService
                 $total,
                 $present,
                 0,
-                meta: ['phase' => 'creatures'],
+                meta: ['phase' => 'creatures', 'skipped_species_ids' => $skipped],
             );
 
             return [
                 'status' => BatchWorkflowStatus::Complete->value,
                 'total' => $total,
                 'present' => $present,
+                'skipped_species' => count($skipped),
                 'missing' => 0,
                 'batch_size' => 0,
                 'imported' => 0,
@@ -95,7 +100,17 @@ final class ProductionCatalogBootstrapService
             ->whereNotNull('species_external_id')
             ->whereIn('species_external_id', $allIds)
             ->count();
-        $missingAfter = $total - $presentAfter;
+        $presentAfterIds = Creature::query()
+            ->where('provider', 'pokeapi')
+            ->whereIn('species_external_id', $allIds)
+            ->pluck('species_external_id')
+            ->map(static fn ($id): int => (int) $id)
+            ->all();
+        $skipped = array_values(array_diff(
+            array_unique([...$skipped, ...$summary['permanent_skip_ids']]),
+            $presentAfterIds,
+        ));
+        $missingAfter = count(array_diff($allIds, $presentAfterIds, $skipped));
         $complete = $missingAfter === 0;
 
         if ($complete && $resolveEvolutionsWhenComplete) {
@@ -112,13 +127,14 @@ final class ProductionCatalogBootstrapService
             $summary['imported'] + $summary['updated'],
             $summary['failed'] + $summary['skipped'],
             $summary['errors'][0] ?? null,
-            ['phase' => 'creatures', 'batch_ids' => $batch],
+            ['phase' => 'creatures', 'batch_ids' => $batch, 'skipped_species_ids' => $skipped],
         );
 
         return [
             'status' => ($complete ? BatchWorkflowStatus::Complete : BatchWorkflowStatus::Continue)->value,
             'total' => $total,
             'present' => $presentAfter,
+            'skipped_species' => count($skipped),
             'missing' => $missingAfter,
             'batch_size' => count($batch),
             'imported' => $summary['imported'],
@@ -307,8 +323,9 @@ final class ProductionCatalogBootstrapService
         if ($creatures < 1) {
             $failures[] = 'No pokeapi default-form creatures in catalog.';
         }
-        if ($requireCompleteCatalog && $expected > 0 && $withSpecies < $expected) {
-            $failures[] = "National catalog incomplete: {$withSpecies}/{$expected} species present.";
+        $skippedSpecies = count(array_intersect($this->skippedSpeciesIds(), $nationalIds));
+        if ($requireCompleteCatalog && $expected > 0 && $withSpecies + $skippedSpecies < $expected) {
+            $failures[] = "National catalog incomplete: {$withSpecies}/{$expected} species present ({$skippedSpecies} permanently skipped).";
         }
         if ($needsLink > 0) {
             $failures[] = "Evolution links unresolved for {$needsLink} creature(s).";
@@ -333,6 +350,7 @@ final class ProductionCatalogBootstrapService
                 'national_expected' => $expected,
                 'creatures_default_forms' => $creatures,
                 'creatures_with_species_id' => $withSpecies,
+                'species_permanently_skipped' => $skippedSpecies,
                 'evolution_links_resolved' => $evolvedLinked,
                 'evolution_links_missing' => $needsLink,
                 'moves' => $moves,
@@ -341,5 +359,21 @@ final class ProductionCatalogBootstrapService
                 'creatures_with_learnsets' => $creaturesWithLearnsets,
             ],
         ];
+    }
+
+    /**
+     * Species recorded as permanently unimportable in the PostgreSQL checkpoint.
+     * `catalog:import-national-batch --reset-checkpoint` clears the list to retry them.
+     *
+     * @return list<int>
+     */
+    private function skippedSpeciesIds(): array
+    {
+        $checkpoint = $this->progress->get(CatalogImportCheckpointKey::CreaturesNational);
+
+        return array_values(array_map(
+            static fn ($id): int => (int) $id,
+            (array) ($checkpoint?->meta['skipped_species_ids'] ?? []),
+        ));
     }
 }

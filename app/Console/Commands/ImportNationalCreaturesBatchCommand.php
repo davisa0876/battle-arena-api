@@ -61,6 +61,7 @@ final class ImportNationalCreaturesBatchCommand extends Command
                 ['Total species', $result['total']],
                 ['Present', $result['present']],
                 ['Missing', $result['missing']],
+                ['Permanently skipped species', $result['skipped_species']],
                 ['Batch size', $result['batch_size']],
                 ['Imported', $result['imported']],
                 ['Updated', $result['updated']],

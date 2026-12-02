@@ -105,6 +105,77 @@ class ProductionCatalogBootstrapTest extends TestCase
         $this->assertNotNull($ivysaur->evolves_from_id);
     }
 
+    public function test_permanently_missing_species_are_recorded_once_and_do_not_stall_the_import(): void
+    {
+        $this->fakeSpeciesDex(fn (int $id): int => $id === 1 ? 404 : 500);
+        $bootstrap = app(ProductionCatalogBootstrapService::class);
+
+        $first = $bootstrap->importCreatureBatch(batchSize: 1, resolveEvolutionsWhenComplete: false);
+
+        $this->assertSame(BatchWorkflowStatus::Continue->value, $first['status']);
+        $this->assertSame(1, $first['skipped_species']);
+        $this->assertSame(1, $first['missing']);
+        $checkpoint = CatalogImportCheckpoint::query()->find(CatalogImportCheckpointKey::CreaturesNational->value);
+        $this->assertSame([1], $checkpoint->meta['skipped_species_ids']);
+
+        // The next batch moves on to species 2, whose failure is transient: it fails and stays retryable.
+        $this->artisan('catalog:import-national-batch', ['--batch' => 1])->assertFailed();
+
+        $checkpoint->refresh();
+        $this->assertSame(CatalogImportStatus::Failed, $checkpoint->status);
+        $this->assertSame([1], $checkpoint->meta['skipped_species_ids']);
+    }
+
+    public function test_the_import_completes_when_only_permanently_missing_species_remain(): void
+    {
+        $this->fakeSpeciesDex(fn (int $id): int => 404);
+        $bootstrap = app(ProductionCatalogBootstrapService::class);
+
+        $result = $bootstrap->importCreatureBatch(batchSize: 40, resolveEvolutionsWhenComplete: false);
+
+        $this->assertSame(BatchWorkflowStatus::Complete->value, $result['status']);
+        $this->assertSame(2, $result['skipped_species']);
+        $again = $bootstrap->importCreatureBatch(batchSize: 40, resolveEvolutionsWhenComplete: false);
+        $this->assertSame(BatchWorkflowStatus::Complete->value, $again['status']);
+        $this->assertSame(2, $again['skipped_species']);
+        $this->assertSame(2, $bootstrap->validate(requireCompleteCatalog: true)['metrics']['species_permanently_skipped']);
+    }
+
+    public function test_rate_limits_are_not_treated_as_permanent(): void
+    {
+        $this->fakeSpeciesDex(fn (int $id): int => 429);
+
+        $this->artisan('catalog:import-national-batch', ['--batch' => 40])->assertFailed();
+
+        $checkpoint = CatalogImportCheckpoint::query()->find(CatalogImportCheckpointKey::CreaturesNational->value);
+        $this->assertSame([], $checkpoint->meta['skipped_species_ids'] ?? []);
+    }
+
+    /**
+     * Two-species national dex whose species requests answer with the given HTTP status.
+     *
+     * @param  \Closure(int): int  $status
+     */
+    private function fakeSpeciesDex(\Closure $status): void
+    {
+        config([
+            'creatures.providers.pokeapi.cache_ttl_seconds' => 0,
+            'creatures.providers.pokeapi.retry_times' => 1,
+            'creatures.providers.pokeapi.retry_sleep_ms' => 0,
+        ]);
+
+        Http::fake(function (\Illuminate\Http\Client\Request $request) use ($status) {
+            if (preg_match('#/pokemon-species/(\d+)/?$#', $request->url(), $matches) === 1) {
+                return Http::response([], $status((int) $matches[1]));
+            }
+
+            return Http::response(['count' => 2, 'next' => null, 'results' => [
+                ['name' => 'one', 'url' => 'https://pokeapi.co/api/v2/pokemon-species/1/'],
+                ['name' => 'two', 'url' => 'https://pokeapi.co/api/v2/pokemon-species/2/'],
+            ]], 200);
+        });
+    }
+
     public function test_validate_production_detects_empty_catalog(): void
     {
         $result = $this->app->make(ProductionCatalogBootstrapService::class)->validate(false);
