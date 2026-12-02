@@ -8,6 +8,11 @@
 # Prints the Artisan output to stdout. Exit codes:
 #   0 — Lambda succeeded and Bref reported exitCode 0
 #   1 — invocation/transport/FunctionError/non-zero Artisan exit
+#
+# Console Lambda timeout is 300s. AWS CLI defaults to a 60s read timeout, which
+# aborts long catalog/combat batches with "Read timeout on endpoint URL" while
+# the Lambda may still be running. Wait longer than the function timeout, and
+# disable CLI retries so ambiguous transport failures do not double-execute.
 set -euo pipefail
 
 FUNCTION_NAME="${FUNCTION_NAME:-}"
@@ -24,12 +29,17 @@ fi
 PAYLOAD="$(CLI="$CLI" php -r 'echo json_encode(["cli" => getenv("CLI")], JSON_UNESCAPED_SLASHES);')"
 
 set +e
-INVOKE_META="$(aws lambda invoke \
-  --region "$REGION" \
-  --function-name "$FUNCTION_NAME" \
-  --cli-binary-format raw-in-base64-out \
-  --payload "$PAYLOAD" \
-  "$OUT_FILE" 2>&1)"
+# Synchronous invoke (default). Timeouts/attempts scoped to this call only.
+INVOKE_META="$(
+  AWS_MAX_ATTEMPTS=1 aws lambda invoke \
+    --region "$REGION" \
+    --function-name "$FUNCTION_NAME" \
+    --cli-binary-format raw-in-base64-out \
+    --cli-read-timeout 360 \
+    --cli-connect-timeout 15 \
+    --payload "$PAYLOAD" \
+    "$OUT_FILE" 2>&1
+)"
 INVOKE_RC=$?
 set -e
 

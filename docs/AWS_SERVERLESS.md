@@ -36,7 +36,7 @@ Distinguish **deployed resources** from **integrations that have not passed prod
 | `scripts/build-lambda.sh` | builds `.aws-build/app` + size budgets; allowlist only |
 | `scripts/zip-lambda-artifact.php` | zip helper when `zip` is unavailable |
 | `scripts/run-build-lambda-docker.sh` | optional Docker host helper |
-| `scripts/run-aws-migrations.sh` / `invoke-bref-console.sh` | Fail CI on `FunctionError` / Artisan exit |
+| `scripts/run-aws-migrations.sh` / `invoke-bref-console.sh` | Fail CI on `FunctionError` / Artisan exit; invoke uses `--cli-read-timeout 360`, `--cli-connect-timeout 15`, `AWS_MAX_ATTEMPTS=1` |
 | `scripts/validate-sam-parameter-overrides.sh` | Deploy override sanity |
 | `scripts/post-deploy-smoke.sh` | post-deploy HTTP smoke against `HttpApiUrl` |
 | `.github/workflows/ci.yml` | includes `lambda-artifact` job (gates auto-deploy) |
@@ -61,6 +61,7 @@ Distinguish **deployed resources** from **integrations that have not passed prod
 - Secrets are `bref-ssm:` at cold start only.
 - Config is **not** `config:cache`d.
 - PokéAPI bulk HTTP cache: `POKEAPI_CACHE_STORE=array` — must not fill Upstash.
+- PokéAPI HTTP defaults: 15s timeout, 3 attempts with exponential backoff + jitter; combat imports reuse persisted `moves` rows across invocations.
 
 ## Parameters (deploy time)
 

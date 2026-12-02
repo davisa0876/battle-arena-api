@@ -16,7 +16,7 @@ use Throwable;
 final class ImportCombatLearnsetsBatchCommand extends Command
 {
     protected $signature = 'combat:import-learnsets-batch
-                            {--batch=10 : Max creatures missing learnsets to process in this batch}
+                            {--batch=5 : Max creatures missing learnsets to process in this batch (Lambda timeout-safe)}
                             {--reset-checkpoint : Clear combat.learnsets checkpoint before running}';
 
     protected $description = 'Import combat moves/learnsets for the next bounded batch of creatures missing learnsets (idempotent)';

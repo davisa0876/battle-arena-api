@@ -40,6 +40,8 @@ class AppServiceProvider extends ServiceProvider
                 cacheStore: PokeApiCacheStore::fromConfig(
                     isset($config['cache_store']) ? (string) $config['cache_store'] : null,
                 ),
+                retrySleepMaxMs: (int) ($config['retry_sleep_max_ms'] ?? 2000),
+                retryJitterMs: (int) ($config['retry_jitter_ms'] ?? 100),
             );
         });
 

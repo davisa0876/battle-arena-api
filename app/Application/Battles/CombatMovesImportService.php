@@ -164,6 +164,10 @@ final class CombatMovesImportService
     }
 
     /**
+     * Resolve every engine-eligible move for the creature, then replace the learnset in one
+     * transaction. Mid-import HTTP failures abort before any learnset rows are written, so a
+     * creature is never marked "complete" with a partial learnset.
+     *
      * @param  array<int, Move>  $moveCache
      * @return array{moves_upserted: int, learnable_links: int, empty_learnset: bool}
      */
@@ -177,14 +181,13 @@ final class CombatMovesImportService
         $movesUpserted = 0;
 
         foreach ($refs as $ref) {
-            $move = $moveCache[$ref->moveExternalId] ?? null;
-            if ($move === null) {
-                $dto = $this->mapper->mapMove($this->client->getMove($ref->moveExternalId));
-                if (! $dto->isEngineEligible()) {
-                    continue;
-                }
-                $move = $this->upsertMove($dto, $versionGroup);
-                $moveCache[$ref->moveExternalId] = $move;
+            $resolved = $this->resolveEngineMove($ref->moveExternalId, $versionGroup, $moveCache);
+            if ($resolved === null) {
+                continue;
+            }
+
+            [$move, $fetchedFromProvider] = $resolved;
+            if ($fetchedFromProvider) {
                 $movesUpserted++;
             }
             $eligible[] = ['move' => $move, 'ref' => $ref];
@@ -204,6 +207,7 @@ final class CombatMovesImportService
             ];
         }
 
+        // Atomic replace: only after every move ref resolved successfully.
         $links = $this->db->transaction(function () use ($creature, $versionGroup, $eligible): int {
             $ensured = 0;
             $keepIds = [];
@@ -246,6 +250,42 @@ final class CombatMovesImportService
             'learnable_links' => $links,
             'empty_learnset' => false,
         ];
+    }
+
+    /**
+     * Prefer in-memory cache, then a persisted engine-eligible Move row, then PokéAPI.
+     *
+     * @param  array<int, Move>  $moveCache
+     * @return array{0: Move, 1: bool}|null  [move, fetchedFromProvider]
+     */
+    private function resolveEngineMove(int $moveExternalId, string $versionGroup, array &$moveCache): ?array
+    {
+        $cached = $moveCache[$moveExternalId] ?? null;
+        if ($cached !== null) {
+            return [$cached, false];
+        }
+
+        $persisted = Move::query()
+            ->where('provider', 'pokeapi')
+            ->where('external_id', $moveExternalId)
+            ->where('is_mvp_supported', true)
+            ->first();
+
+        if ($persisted !== null) {
+            $moveCache[$moveExternalId] = $persisted;
+
+            return [$persisted, false];
+        }
+
+        $dto = $this->mapper->mapMove($this->client->getMove($moveExternalId));
+        if (! $dto->isEngineEligible()) {
+            return null;
+        }
+
+        $move = $this->upsertMove($dto, $versionGroup);
+        $moveCache[$moveExternalId] = $move;
+
+        return [$move, true];
     }
 
     private function upsertMove(ExternalMoveData $dto, string $versionGroup): Move

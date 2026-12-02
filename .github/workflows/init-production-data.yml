@@ -10,17 +10,17 @@ on:
         type: string
         default: "15"
       combat_batch_size:
-        description: "Creatures per combat learnset batch"
+        description: "Creatures per combat learnset batch (keep small vs 300s Console timeout)"
         type: string
-        default: "10"
+        default: "5"
       max_creature_attempts:
         description: "Max creature batch invokes"
         type: string
         default: "90"
       max_combat_attempts:
-        description: "Max combat batch invokes"
+        description: "Max combat batch invokes (national dex / batch size + headroom)"
         type: string
-        default: "120"
+        default: "280"
       reset_checkpoints:
         description: "Clear import checkpoints before starting"
         type: boolean
