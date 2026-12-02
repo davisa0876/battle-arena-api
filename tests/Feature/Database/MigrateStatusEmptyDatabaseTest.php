@@ -3,18 +3,20 @@
 namespace Tests\Feature\Database;
 
 use App\Support\MigrateStatusOutput;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
+/**
+ * Uses a fresh sqlite :memory: connection per test (no RefreshDatabase).
+ * RefreshDatabase wraps work in a transaction, which breaks empty-schema
+ * simulation via dropAllTables (VACUUM) and migrate --force re-runs.
+ */
 class MigrateStatusEmptyDatabaseTest extends TestCase
 {
-    use RefreshDatabase;
-
     public function test_migrate_status_fails_with_missing_table_message_on_empty_repository(): void
     {
-        Schema::dropAllTables();
+        $this->assertFalse(Schema::hasTable('migrations'));
 
         $exit = Artisan::call('migrate:status', ['--no-interaction' => true]);
         $output = Artisan::output();
@@ -28,7 +30,7 @@ class MigrateStatusEmptyDatabaseTest extends TestCase
 
     public function test_migrate_status_succeeds_after_migrations_ran(): void
     {
-        // RefreshDatabase has already migrated; repository must exist.
+        $this->assertSame(0, Artisan::call('migrate', ['--force' => true, '--no-interaction' => true]));
         $this->assertTrue(Schema::hasTable('migrations'));
 
         $exit = Artisan::call('migrate:status', ['--no-interaction' => true]);
@@ -39,8 +41,6 @@ class MigrateStatusEmptyDatabaseTest extends TestCase
 
     public function test_migrate_force_creates_repository_after_missing_table_status(): void
     {
-        // Simulate a truly empty database (not just a missing repository rowset).
-        Schema::dropAllTables();
         $this->assertFalse(Schema::hasTable('migrations'));
 
         $statusBefore = Artisan::call('migrate:status', ['--no-interaction' => true]);
