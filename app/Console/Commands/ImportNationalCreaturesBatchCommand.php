@@ -39,9 +39,9 @@ final class ImportNationalCreaturesBatchCommand extends Command
             $progress->remember(
                 CatalogImportCheckpointKey::CreaturesNational,
                 CatalogImportStatus::Failed,
-                (int) ($existing?->total_expected ?? 0),
-                (int) ($existing?->present_count ?? 0),
-                (int) ($existing?->missing_count ?? 0),
+                $existing === null ? 0 : (int) $existing->total_expected,
+                $existing === null ? 0 : (int) $existing->present_count,
+                $existing === null ? 0 : (int) $existing->missing_count,
                 lastError: $exception->getMessage(),
                 meta: array_merge(
                     is_array($existing?->meta) ? $existing->meta : [],
