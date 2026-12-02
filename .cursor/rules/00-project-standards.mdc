@@ -13,4 +13,5 @@ alwaysApply: true
 - Stable JSON field names stay English (`base_stats.attack`, `image_url`).
 - Do not use destructive DB commands (`migrate:fresh`, volume deletes) unless explicitly requested.
 - Production migrate/init follow `.cursor/rules/91-aws-migrate-init.mdc` (dedicated workflows; full national catalog batches; no prod `db:seed`).
+- External HTTP caches follow `.cursor/rules/16-external-api-cache.mdc` (explicit TTL/ownership; no bulk PokéAPI JSON in Upstash).
 - Prefer PHP backed enums for new status/key/store vocabularies (see `.cursor/rules/15-php-enums.mdc` and `CLAUDE.md`).

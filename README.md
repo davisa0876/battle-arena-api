@@ -20,8 +20,8 @@ First-time setup, environment files, URLs and troubleshooting are in the [infra 
 - PHP 8.4 / Laravel 13
 - PostgreSQL
 - Redis
-- S3-compatible object storage for avatars (RustFS locally, Amazon S3 in the proposed AWS target)
-- Runs locally as a [Bref](https://bref.sh) Lambda image (proposed AWS target: Lambda behind API Gateway)
+- S3-compatible object storage for avatars (RustFS locally, Amazon S3 in production)
+- Runs locally as a [Bref](https://bref.sh) Lambda image; production API is Lambda + API Gateway HTTP API (see [`docs/AWS_SERVERLESS.md`](docs/AWS_SERVERLESS.md))
 
 ## Why the catalog is persisted locally
 
@@ -194,8 +194,8 @@ docker compose exec api php artisan creatures:import
 - Compose environment values (disks, Redis, mail, realtime driver) take precedence over `.env`.
 - Realtime hints: `PVP_REALTIME_DRIVER=lambda` async-invokes the realtime function (`app/Infrastructure/Realtime/LambdaRealtimeNotifier.php`); the default `redis` driver publishes to Redis Pub/Sub. Delivery stays best-effort.
 - Queues run synchronously (`QUEUE_CONNECTION=sync`). Run catalog imports with `--sync` when using `--all`.
-- Bref is locked in `composer.json`. Deployment definition (AWS SAM, not yet deployed): [`docs/AWS_SERVERLESS.md`](docs/AWS_SERVERLESS.md).
-- Nothing has been deployed to AWS; see `../battle-arena-infra/docs/AWS_MIGRATION_CHECKPOINT.md`.
+- Bref is locked in `composer.json`. SAM definition and runbooks: [`docs/AWS_SERVERLESS.md`](docs/AWS_SERVERLESS.md), [`docs/API_PRODUCTION_DEPLOY.md`](docs/API_PRODUCTION_DEPLOY.md), [`docs/PRODUCTION_MIGRATE_AND_INIT.md`](docs/PRODUCTION_MIGRATE_AND_INIT.md).
+- Production resume state: `../battle-arena-infra/docs/aws/AWS_DEPLOYMENT_CHECKPOINT.md` (verify AWS before treating stacks as complete). Local Compose history: `../battle-arena-infra/docs/AWS_MIGRATION_CHECKPOINT.md`.
 
 ## Testing
 
@@ -255,7 +255,8 @@ Full decisions live in `docs/PHASE3_AUTH_AND_DATA_MODEL.md`; the HTTP contract i
 - Source of truth (Horus-style): `resources/docs/swagger/{paths,components}/*.json`
 - Build/publish: `php artisan openapi:sync` → `docs/openapi.yaml`, `docs/openapi.json`, `storage/api-docs/`
 - Live JSON: `GET /api/swagger.json`
-- UI: [http://localhost:8000/api/documentation](http://localhost:8000/api/documentation) (`darkaonline/l5-swagger`, Sanctum bearer enabled)
+- UI (local): [http://localhost:8000/api/documentation](http://localhost:8000/api/documentation) (`darkaonline/l5-swagger`, Sanctum bearer enabled)
+- Production: gated by `API_DOCS_ENABLED`. Try-it-out must use `OPENAPI_SERVER_URL` = HTTP API execute-api origin (not CloudFront) until CP-08 same-origin routing is verified. Do not change production docs exposure without owner approval. Keep fragments aligned with Laravel routes.
 
 When you change request/response shapes, edit the JSON fragments under `resources/docs/swagger/` and run `openapi:sync` again.
 

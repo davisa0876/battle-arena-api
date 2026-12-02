@@ -2,7 +2,7 @@
 
 ## Non-negotiables
 
-- Follow `.cursor/rules/` (especially `00-project-standards`, `10-backend-architecture`, `15-php-enums`, `50-game-balancing`, `60-api-error-envelope`, `91-aws-migrate-init`).
+- Follow `.cursor/rules/` (especially `00-project-standards`, `10-backend-architecture`, `15-php-enums`, `16-external-api-cache`, `50-game-balancing`, `60-api-error-envelope`, `91-aws-migrate-init`).
 - Thin controllers; Form Requests + Application services; no secrets in git.
 - Do not run destructive DB/volume commands or production cleanup/deploy without explicit owner approval.
 - Do not claim tests passed without running them.

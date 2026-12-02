@@ -1,34 +1,44 @@
 # Production migrations and catalog initialization
 
-Manual AWS operations only (`workflow_dispatch` on `main`). Auto-deploy never runs these unless you explicitly check migrate on the deploy workflow (prefer this dedicated migrate workflow).
+Manual AWS operations only (`workflow_dispatch` on `main`). Auto-deploy never runs these unless you explicitly check migrate on the deploy workflow (prefer the dedicated migrate workflow).
+
+Companion: [`API_PRODUCTION_DEPLOY.md`](./API_PRODUCTION_DEPLOY.md) · [`AWS_SERVERLESS.md`](./AWS_SERVERLESS.md).
 
 ## Prerequisites
 
 | Item | Notes |
 |---|---|
-| Stack | `battle-arena-api` CREATE_COMPLETE |
+| Stack | `battle-arena-api` present with Migrate + Console functions |
 | GitHub var | `AWS_API_DEPLOY_ROLE_ARN` = deploy OIDC role |
-| Neon | Migrator **direct** URL in SSM (`DatabaseMigratorUrlParameterName`); app uses pooled URL |
-| PokéAPI | Console Lambda needs outbound HTTPS (no VPC required) |
+| Neon | Migrator **direct** URL in SSM (`DatabaseMigratorUrlParameterName`); app/console use **pooled** URL |
+| Redis | Upstash API ACL in SSM; free-tier storage ~**250 MB** hard quota |
+| PokéAPI | Console Lambda needs outbound HTTPS (no VPC) |
 
 ## IAM additions for the deploy role
 
-Keep existing deploy permissions, and ensure:
-
 | Action | Resource |
 |---|---|
-| `lambda:InvokeFunction` | `arn:aws:lambda:us-east-1:ACCOUNT:function:battle-arena-api-migrate` |
-| `lambda:InvokeFunction` | `arn:aws:lambda:us-east-1:ACCOUNT:function:battle-arena-api-console` |
-| `cloudformation:DescribeStacks` | stack `battle-arena-api` (already required for deploy) |
+| `lambda:InvokeFunction` | `…:function:battle-arena-api-migrate` |
+| `lambda:InvokeFunction` | `…:function:battle-arena-api-console` |
+| `cloudformation:DescribeStacks` | stack `battle-arena-api` |
 
-No SQS, EventBridge, or extra paid services are required for Phase 1–2.
+No SQS, EventBridge, or extra paid services for Phase 1–2.
 
 ## GitHub repository variables
 
 | Variable | Purpose |
 |---|---|
-| `AWS_API_DEPLOY_ROLE_ARN` | OIDC role for migrate + init + deploy workflows |
-| `AWS_API_SAM_PARAMETER_OVERRIDES` | Deploy only (unchanged) |
+| `AWS_API_DEPLOY_ROLE_ARN` | OIDC role for migrate + init + deploy |
+| `AWS_API_SAM_PARAMETER_OVERRIDES` | Deploy only |
+
+## Database roles and connections
+
+| Runtime | Lambda | SSM URL | Notes |
+|---|---|---|---|
+| Application + console Artisan | `api`, `console` | Neon **pooled** | `DB_OMIT_SEARCH_PATH=true`, `sslmode=require` |
+| Migrations only | `migrate` | Neon **direct** | Migrator DB user; `BATTLE_ARENA_RUNTIME=migrate`; never use pooler for DDL |
+
+Dedicated **app** and **migrator** roles: migrator creates schema; ensure app can use migrator-created objects (grants/ownership as configured by owner). Secrets stay in SSM SecureStrings — never document real passwords.
 
 ## Phase 1 — Migrations
 
@@ -36,14 +46,14 @@ Actions → **Migrate API database (AWS)** on `main`.
 
 1. Assumes OIDC role.
 2. Resolves `MigrateFunctionName` (dedicated Neon migrator credentials only).
-3. `migrate:status` via `scripts/run-aws-migrations.sh` — **“Migration table not found” is allowed** on a fresh DB (no Composer `vendor/` on the runner; helpers use `require_once` / plain PHP only).
+3. `migrate:status` via `scripts/run-aws-migrations.sh` — **“Migration table not found” is allowed** on a fresh DB (helpers use `require_once` / plain PHP; no Composer `vendor/` on the runner).
 4. `migrate --force --no-interaction` (unless “status only”).
 5. `migrate:status` again (must succeed; missing table is **not** allowed after migrate).
 6. Fails the job on connection/permission/Lambda/`FunctionError`/non-zero Artisan exit. Expected empty-DB FunctionErrors do not emit `::error::` annotations.
 
-Concurrency group: `migrate-aws-api` (shared with the optional post-deploy migrate job — no overlapping migrates).
+Concurrency group: `migrate-aws-api` (shared with optional post-deploy migrate — no overlapping migrates).
 
-Local Compose equivalent:
+Local Compose:
 
 ```bash
 docker compose exec api php artisan migrate:status
@@ -54,59 +64,93 @@ docker compose exec api php artisan migrate
 
 Actions → **Init production catalog data (AWS)** on `main`.
 
-Uses **console** Lambda (app DB + Redis), **not** the migrator Lambda. Console shares Api `ProductionRuntimeGuard` inputs (`PUBLIC_WS_URL`, `PVP_REALTIME_LAMBDA_FUNCTION`, app secrets) so Artisan catalog commands can boot in production.
+Uses **console** Lambda (app DB + Redis), **not** the migrator Lambda. Console shares Api `ProductionRuntimeGuard` inputs (`PUBLIC_WS_URL`, `PVP_REALTIME_LAMBDA_FUNCTION`, app secrets) so Artisan can boot in production.
 
-Order:
+### Workflow behaviour and `BA_STATUS`
 
-1. Optional checkpoint reset (`catalog:checkpoint-reset`).
-2. Loop `catalog:import-national-batch --batch=15` until `BA_STATUS=COMPLETE` (imports only **missing** national species; resolves evolutions when done).
-3. Loop `combat:import-learnsets-batch --batch=10` until complete (type chart fixture + per-creature learnsets; skips permanently failed creatures in checkpoint meta).
-4. `catalog:validate-production --require-complete`.
-5. HTTP smoke (`/api/health` + creatures list).
+Init loops print machine-readable status lines:
 
-Idempotent: re-running skips present species/learnsets and resumes from remaining gaps. Checkpoints live in `catalog_import_checkpoints`.
+| Output | Meaning | Workflow action |
+|---|---|---|
+| `BA_STATUS=CONTINUE` | More work remains | Loop next batch |
+| `BA_STATUS=COMPLETE` | Stage finished | Advance to next stage / finish |
+| `BA_STATUS=FAILED` | Batch aborted | Fail the job; fix cause and re-run |
 
-Defaults stay `QUEUE_CONNECTION=sync` (no SQS). Batches respect the 300s console timeout.
+Mapped from `App\Enums\Catalog\BatchWorkflowStatus` (`continue` / `complete` / `failed`).
 
-PokéAPI HTTP responses are cached with `POKEAPI_CACHE_STORE=array` (per Lambda/process memory only). They must **not** be written to Upstash Redis. Redis remains for sessions, rate limits, auth tickets, and runtime cache.
+Default workflow settings (confirm in Actions UI):
+
+| Stage | Command | Typical batch |
+|---|---|---|
+| Optional reset | `catalog:checkpoint-reset` | Only when intentionally wiping checkpoints |
+| National creatures | `catalog:import-national-batch --batch=15` | Until `BA_STATUS=COMPLETE` |
+| Combat learnsets | `combat:import-learnsets-batch --batch=10` | Until `BA_STATUS=COMPLETE` |
+| Validate | `catalog:validate-production --require-complete` | Once |
+| HTTP smoke | `/api/health` + creatures list | Once |
+
+Checkpoints live in PostgreSQL table `catalog_import_checkpoints` (not Redis). Imports are **idempotent**: missing species/learnsets only; re-runs resume gaps. Batches respect the **300s** console timeout. `QUEUE_CONNECTION=sync` (no SQS).
+
+### Recovery after partial failure
+
+1. Do **not** reset checkpoints unless you intend to re-evaluate from scratch.
+2. Fix infra cause (Redis quota, Neon, PokéAPI rate limit, Lambda timeout).
+3. Re-run **Init production catalog data** — resumes from DB + checkpoints.
+4. Transient infra/provider failures must **not** permanently skip creatures (only true permanent provider failures belong in learnset skip meta).
+
+## Redis architecture and cost management
+
+### Capacity
+
+Upstash free tier in this project has been observed as a hard **~250 MB** storage quota (`ERR DB capacity quota exceeded`). Exceeding it blocks **all** Redis-dependent boots (sessions, cache, tickets, Console Artisan).
+
+### Ownership and prefixes
+
+| Concern | Owner | Store / keys | TTL |
+|---|---|---|---|
+| Sessions, rate limits, Sanctum/tickets, runtime cache | Laravel app | Upstash Redis (`CACHE_STORE=redis`, `SESSION_DRIVER=redis`) with `REDIS_PREFIX` / `CACHE_PREFIX` | Framework / feature TTLs |
+| PokéAPI HTTP response bodies during import | **Console process only** | `POKEAPI_CACHE_STORE=array` (default) — **per Lambda invocation memory** | Process lifetime; never Upstash |
+| Catalog progress | PostgreSQL | `catalog_import_checkpoints` | Durable |
+
+Do **not** cache unbounded external API payloads into shared Redis. Explicit TTLs and store ownership are mandatory for any new cache write.
 
 ### Forbidden in production
 
-- `db:seed` / `DatabaseSeeder` (throws in production)
-- `PvpPreviewTrainersSeeder` (local/testing only)
-- MVP-only catalog as the final production state (national dex is required)
-- `FLUSHDB` / `FLUSHALL` / unrestricted `php artisan cache:clear` against production Redis
+- `FLUSHDB` / `FLUSHALL`
+- Unrestricted `php artisan cache:clear` against production Redis
+- `db:seed` / `DatabaseSeeder` / `PvpPreviewTrainersSeeder`
+- Leaving MVP-only catalog as the final production state (national dex required)
+- Permanent “skip this creature forever” on transient Redis/Neon errors
 
-### Safe Redis cleanup (legacy `pokeapi:*` keys only)
+### Safe Redis cleanup (legacy `pokeapi:*` only)
 
-If Upstash hit the free-tier capacity quota from older imports that cached PokéAPI JSON into Redis:
+If older imports wrote PokéAPI JSON into Redis:
 
-1. Deploy the build that sets `POKEAPI_CACHE_STORE=array` (default).
-2. Dry-run (Console Lambda / local with prod Redis URL — **owner approval required** before any `--execute`):
+1. Deploy the build with `POKEAPI_CACHE_STORE=array` (default).
+2. Dry-run (**owner approval** before `--execute`):
 
 ```bash
 php artisan cache:purge-pokeapi
-# or via Bref console:
+# Console Lambda:
 # CLI='cache:purge-pokeapi --no-interaction' bash scripts/invoke-bref-console.sh
 ```
 
-3. Execute bounded deletes (SCAN + UNLINK/DEL batches; never flush):
+3. Bounded deletes (SCAN + UNLINK/DEL; never flush):
 
 ```bash
 php artisan cache:purge-pokeapi --execute --delete-batch=100 --max-keys=50000
 ```
 
-4. Re-run **Init production catalog data** — Postgres rows and `catalog_import_checkpoints` are preserved; transient infra failures are **not** permanent skips.
+4. Re-run init — Postgres and checkpoints stay; resume gaps.
 
-### Redeploy + resume (after merge)
+### Redeploy + resume (after Redis/cache fix merge)
 
-1. Merge the fix to `main` (owner).
-2. Owner-approved API `deploy-aws` so Console/Api pick up `POKEAPI_CACHE_STORE=array`.
-3. Owner-approved dry-run then `--execute` of `cache:purge-pokeapi` if Redis is still over quota.
-4. Re-run `migrate-aws` only if schema pending (not required for this cache fix).
-5. Re-run **Init production catalog data** on `main` (resume from checkpoints; do not reset unless intentional).
+1. Merge fix to `main` (owner).
+2. Owner-approved `deploy-aws` so Console/Api pick up array PokéAPI store.
+3. Owner-approved purge dry-run then `--execute` if still over quota.
+4. Re-run `migrate-aws` only if schema pending.
+5. Re-run **Init production catalog data** (no checkpoint reset unless intentional).
 
-Local Compose (same commands):
+Local Compose:
 
 ```bash
 docker compose exec api php artisan migrate
@@ -117,6 +161,10 @@ docker compose exec api php artisan combat:import-learnsets-batch --batch=10
 docker compose exec api php artisan catalog:validate-production --require-complete
 ```
 
+## Validation expectations
+
+`catalog:validate-production --require-complete` must confirm national-scale creature coverage and combat learnset completeness per project rules. HTTP smoke after validate: `/api/health` and a creatures list page.
+
 ## PvP / schedule
 
-`GAME_FEATURE_PVP=false` and `PVP_TURN_TIMEOUT_ENABLED=false` remain. EventBridge scheduling stays deferred.
+`GAME_FEATURE_PVP=false` and `PVP_TURN_TIMEOUT_ENABLED=false`. EventBridge scheduling stays deferred until owner approval.
