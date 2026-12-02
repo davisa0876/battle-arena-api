@@ -109,6 +109,38 @@ class ProductionCatalogBootstrapTest extends TestCase
         $this->assertNotEmpty($result['failures']);
     }
 
+    public function test_combat_batch_does_not_permanently_skip_on_transient_failures(): void
+    {
+        config([
+            'creatures.providers.pokeapi.base_url' => 'http://pokeapi.test',
+            'creatures.providers.pokeapi.request_delay_ms' => 0,
+            'creatures.providers.pokeapi.cache_ttl_seconds' => 60,
+            'creatures.providers.pokeapi.cache_store' => 'array',
+            'game.pve.version_group' => 'scarlet-violet',
+        ]);
+        $this->app->forgetInstance(\App\Infrastructure\External\PokeApi\PokeApiClient::class);
+
+        $creature = Creature::factory()->create([
+            'provider' => 'pokeapi',
+            'external_id' => 25,
+            'species_external_id' => 25,
+            'slug' => 'pikachu',
+            'is_default_form' => true,
+        ]);
+
+        Http::fake([
+            'pokeapi.test/pokemon/25' => Http::response('ERR DB capacity quota exceeded', 500),
+        ]);
+
+        $result = $this->app->make(ProductionCatalogBootstrapService::class)->importCombatBatch(5);
+        $this->assertSame('continue', $result['status']);
+
+        $checkpoint = CatalogImportCheckpoint::query()->find(CatalogImportCheckpoint::KEY_COMBAT_LEARNSETS);
+        $this->assertNotNull($checkpoint);
+        $this->assertSame([], $checkpoint->meta['skipped_creature_ids'] ?? []);
+        $this->assertSame([(int) $creature->id], $checkpoint->meta['transient_fail_creature_ids'] ?? []);
+    }
+
     public function test_validate_production_command_passes_with_minimal_reference_data(): void
     {
         Creature::factory()->create([

@@ -120,6 +120,8 @@ class CombatMovesImportServiceTest extends TestCase
         $this->assertSame('pokeapi', $result['source']);
         $this->assertSame(1, $result['creatures']);
         $this->assertSame(0, $result['skipped_creatures']);
+        $this->assertSame([], $result['permanent_skip_creature_ids']);
+        $this->assertSame([], $result['transient_fail_creature_ids']);
         $this->assertSame(2, $result['moves_upserted']);
         $this->assertSame(2, $result['learnable_links']);
         $this->assertGreaterThan(0, $result['type_rows']);
@@ -157,6 +159,35 @@ class CombatMovesImportServiceTest extends TestCase
             ->assertSuccessful();
 
         $this->assertTrue(Move::query()->where('slug', 'tackle')->exists());
+    }
+
+    #[Test]
+    public function test_transient_provider_failures_are_not_permanent_skips(): void
+    {
+        config([
+            'creatures.providers.pokeapi.base_url' => 'http://pokeapi.test',
+            'creatures.providers.pokeapi.request_delay_ms' => 0,
+            'creatures.providers.pokeapi.cache_ttl_seconds' => 0,
+            'game.pve.version_group' => 'scarlet-violet',
+        ]);
+        $this->app->forgetInstance(PokeApiClient::class);
+        $this->app->forgetInstance(CombatMovesImportService::class);
+
+        $creature = Creature::factory()->create([
+            'provider' => 'pokeapi',
+            'external_id' => 25,
+            'slug' => 'pikachu',
+        ]);
+
+        Http::fake([
+            'pokeapi.test/pokemon/25' => Http::response('capacity quota exceeded', 500),
+        ]);
+
+        $result = app(CombatMovesImportService::class)->importFromPokeApi(slugs: ['pikachu']);
+
+        $this->assertSame(1, $result['skipped_creatures']);
+        $this->assertSame([], $result['permanent_skip_creature_ids']);
+        $this->assertSame([(int) $creature->id], $result['transient_fail_creature_ids']);
     }
 
     /**

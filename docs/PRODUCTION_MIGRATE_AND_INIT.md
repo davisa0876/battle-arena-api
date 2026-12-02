@@ -68,11 +68,43 @@ Idempotent: re-running skips present species/learnsets and resumes from remainin
 
 Defaults stay `QUEUE_CONNECTION=sync` (no SQS). Batches respect the 300s console timeout.
 
+PokéAPI HTTP responses are cached with `POKEAPI_CACHE_STORE=array` (per Lambda/process memory only). They must **not** be written to Upstash Redis. Redis remains for sessions, rate limits, auth tickets, and runtime cache.
+
 ### Forbidden in production
 
 - `db:seed` / `DatabaseSeeder` (throws in production)
 - `PvpPreviewTrainersSeeder` (local/testing only)
 - MVP-only catalog as the final production state (national dex is required)
+- `FLUSHDB` / `FLUSHALL` / unrestricted `php artisan cache:clear` against production Redis
+
+### Safe Redis cleanup (legacy `pokeapi:*` keys only)
+
+If Upstash hit the free-tier capacity quota from older imports that cached PokéAPI JSON into Redis:
+
+1. Deploy the build that sets `POKEAPI_CACHE_STORE=array` (default).
+2. Dry-run (Console Lambda / local with prod Redis URL — **owner approval required** before any `--execute`):
+
+```bash
+php artisan cache:purge-pokeapi
+# or via Bref console:
+# CLI='cache:purge-pokeapi --no-interaction' bash scripts/invoke-bref-console.sh
+```
+
+3. Execute bounded deletes (SCAN + UNLINK/DEL batches; never flush):
+
+```bash
+php artisan cache:purge-pokeapi --execute --delete-batch=100 --max-keys=50000
+```
+
+4. Re-run **Init production catalog data** — Postgres rows and `catalog_import_checkpoints` are preserved; transient infra failures are **not** permanent skips.
+
+### Redeploy + resume (after merge)
+
+1. Merge the fix to `main` (owner).
+2. Owner-approved API `deploy-aws` so Console/Api pick up `POKEAPI_CACHE_STORE=array`.
+3. Owner-approved dry-run then `--execute` of `cache:purge-pokeapi` if Redis is still over quota.
+4. Re-run `migrate-aws` only if schema pending (not required for this cache fix).
+5. Re-run **Init production catalog data** on `main` (resume from checkpoints; do not reset unless intentional).
 
 Local Compose (same commands):
 

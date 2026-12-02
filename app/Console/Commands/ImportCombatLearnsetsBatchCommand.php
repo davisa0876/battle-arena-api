@@ -38,14 +38,19 @@ final class ImportCombatLearnsetsBatchCommand extends Command
         try {
             $result = $bootstrap->importCombatBatch(max(1, (int) $this->option('batch')));
         } catch (Throwable $exception) {
+            $existing = $progress->get(CatalogImportCheckpoint::KEY_COMBAT_LEARNSETS);
             $progress->remember(
                 CatalogImportCheckpoint::KEY_COMBAT_LEARNSETS,
                 CatalogImportCheckpoint::STATUS_FAILED,
-                0,
-                0,
-                0,
+                (int) ($existing?->total_expected ?? 0),
+                (int) ($existing?->present_count ?? 0),
+                (int) ($existing?->missing_count ?? 0),
                 lastError: $exception->getMessage(),
-                meta: ['phase' => 'combat'],
+                // Preserve skipped_creature_ids / progress meta across infrastructure failures.
+                meta: array_merge(
+                    is_array($existing?->meta) ? $existing->meta : [],
+                    ['phase' => 'combat'],
+                ),
             );
             $this->error($exception->getMessage());
             $this->line('BA_STATUS=FAILED');

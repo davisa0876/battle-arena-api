@@ -218,14 +218,12 @@ final class ProductionCatalogBootstrapService
 
         $result = $this->combat->importFromPokeApi(creatureLimit: null, slugs: $slugs);
 
-        $stillMissing = [];
-        foreach ($batchIds as $id) {
-            $has = CreatureLearnableMove::query()->where('creature_id', $id)->exists();
-            if (! $has) {
-                $stillMissing[] = $id;
-            }
-        }
-        $skippedIds = array_values(array_unique([...$skippedIds, ...$stillMissing]));
+        // Only permanently skip creatures with durable empty learnsets / 404s.
+        // Transient infra failures (Redis quota, 5xx, timeouts) must remain retryable.
+        $skippedIds = array_values(array_unique([
+            ...$skippedIds,
+            ...($result['permanent_skip_creature_ids'] ?? []),
+        ]));
 
         $coveredAfter = CreatureLearnableMove::query()
             ->whereIn('creature_id', $creatureIds)
@@ -252,6 +250,7 @@ final class ProductionCatalogBootstrapService
                 'batch_slugs' => $slugs,
                 'type_rows' => $typeRows,
                 'skipped_creature_ids' => $skippedIds,
+                'transient_fail_creature_ids' => $result['transient_fail_creature_ids'] ?? [],
             ],
         );
 

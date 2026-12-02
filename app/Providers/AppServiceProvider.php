@@ -36,6 +36,7 @@ class AppServiceProvider extends ServiceProvider
                 retrySleepMs: (int) $config['retry_sleep_ms'],
                 requestDelayMs: (int) $config['request_delay_ms'],
                 cacheTtlSeconds: (int) $config['cache_ttl_seconds'],
+                cacheStore: (string) ($config['cache_store'] ?? 'array'),
             );
         });
 

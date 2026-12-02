@@ -33,14 +33,18 @@ final class ImportNationalCreaturesBatchCommand extends Command
                 resolveEvolutionsWhenComplete: true,
             );
         } catch (Throwable $exception) {
+            $existing = $progress->get(CatalogImportCheckpoint::KEY_CREATURES_NATIONAL);
             $progress->remember(
                 CatalogImportCheckpoint::KEY_CREATURES_NATIONAL,
                 CatalogImportCheckpoint::STATUS_FAILED,
-                0,
-                0,
-                0,
+                (int) ($existing?->total_expected ?? 0),
+                (int) ($existing?->present_count ?? 0),
+                (int) ($existing?->missing_count ?? 0),
                 lastError: $exception->getMessage(),
-                meta: ['phase' => 'creatures'],
+                meta: array_merge(
+                    is_array($existing?->meta) ? $existing->meta : [],
+                    ['phase' => 'creatures'],
+                ),
             );
             $this->error($exception->getMessage());
             $this->line('BA_STATUS=FAILED');

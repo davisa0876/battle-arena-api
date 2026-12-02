@@ -19,12 +19,16 @@ class PokeApiClientTest extends TestCase
     {
         parent::setUp();
 
-        // CACHE_STORE=array in phpunit.xml: an isolated in-memory store per test.
-        Cache::flush();
+        // Dedicated PokéAPI store (array) — never the default Redis runtime cache.
+        Cache::store('array')->flush();
     }
 
-    private function client(int $retryTimes = 1, int $cacheTtl = 0, string $baseUrl = self::BASE_URL): PokeApiClient
-    {
+    private function client(
+        int $retryTimes = 1,
+        int $cacheTtl = 0,
+        string $baseUrl = self::BASE_URL,
+        string $cacheStore = 'array',
+    ): PokeApiClient {
         return new PokeApiClient(
             baseUrl: $baseUrl,
             timeoutSeconds: 1.0,
@@ -32,6 +36,7 @@ class PokeApiClientTest extends TestCase
             retrySleepMs: 0,
             requestDelayMs: 0,
             cacheTtlSeconds: $cacheTtl,
+            cacheStore: $cacheStore,
         );
     }
 
@@ -97,7 +102,34 @@ class PokeApiClientTest extends TestCase
 
         $this->assertSame($first, $second);
         Http::assertSentCount(1);
-        $this->assertSame(['id' => 25, 'name' => 'pikachu'], Cache::get('pokeapi:pokemon:25'));
+        $this->assertSame(['id' => 25, 'name' => 'pikachu'], Cache::store('array')->get('pokeapi:pokemon:25'));
+    }
+
+    #[Test]
+    public function test_default_binding_uses_array_store_and_does_not_write_default_cache(): void
+    {
+        config([
+            'cache.default' => 'file',
+            'creatures.providers.pokeapi.cache_store' => 'array',
+            'creatures.providers.pokeapi.cache_ttl_seconds' => 60,
+            'creatures.providers.pokeapi.base_url' => self::BASE_URL,
+            'creatures.providers.pokeapi.request_delay_ms' => 0,
+            'creatures.providers.pokeapi.timeout_seconds' => 1,
+            'creatures.providers.pokeapi.retry_times' => 1,
+            'creatures.providers.pokeapi.retry_sleep_ms' => 0,
+        ]);
+        Cache::store('file')->flush();
+        Cache::store('array')->flush();
+        $this->app->forgetInstance(PokeApiClient::class);
+
+        Http::fake(['pokeapi.test/pokemon/25' => Http::response(['id' => 25, 'name' => 'pikachu'], 200)]);
+
+        $client = $this->app->make(PokeApiClient::class);
+        $this->assertSame('array', $client->cacheStoreName());
+        $client->getPokemon(25);
+
+        $this->assertSame(['id' => 25, 'name' => 'pikachu'], Cache::store('array')->get('pokeapi:pokemon:25'));
+        $this->assertNull(Cache::store('file')->get('pokeapi:pokemon:25'));
     }
 
     #[Test]
@@ -119,7 +151,7 @@ class PokeApiClientTest extends TestCase
     public function test_returns_pre_populated_cache_entry_without_network(): void
     {
         Http::fake();
-        Cache::put('pokeapi:pokemon:9', ['id' => 9, 'name' => 'cached'], 60);
+        Cache::store('array')->put('pokeapi:pokemon:9', ['id' => 9, 'name' => 'cached'], 60);
 
         $payload = $this->client(cacheTtl: 60)->getPokemon(9);
 
@@ -138,13 +170,13 @@ class PokeApiClientTest extends TestCase
         $client->getPokemon(25);
 
         Http::assertSentCount(2);
-        $this->assertNull(Cache::get('pokeapi:pokemon:25'));
+        $this->assertNull(Cache::store('array')->get('pokeapi:pokemon:25'));
     }
 
     #[Test]
     public function test_ignores_stale_cache_entries_when_ttl_is_zero(): void
     {
-        Cache::put('pokeapi:pokemon:25', ['id' => 25, 'name' => 'stale'], 60);
+        Cache::store('array')->put('pokeapi:pokemon:25', ['id' => 25, 'name' => 'stale'], 60);
         Http::fake(['pokeapi.test/pokemon/25' => Http::response(['id' => 25, 'name' => 'fresh'], 200)]);
 
         $payload = $this->client(cacheTtl: 0)->getPokemon(25);
@@ -179,7 +211,7 @@ class PokeApiClientTest extends TestCase
             // expected
         }
 
-        $this->assertNull(Cache::get('pokeapi:pokemon:404'));
+        $this->assertNull(Cache::store('array')->get('pokeapi:pokemon:404'));
     }
 
     #[Test]
@@ -277,6 +309,20 @@ class PokeApiClientTest extends TestCase
             // expected
         }
 
-        $this->assertNull(Cache::get('pokeapi:pokemon:1'));
+        $this->assertNull(Cache::store('array')->get('pokeapi:pokemon:1'));
+    }
+
+    #[Test]
+    public function test_cache_put_failures_do_not_fail_the_request(): void
+    {
+        Http::fake(['pokeapi.test/pokemon/25' => Http::response(['id' => 25, 'name' => 'pikachu'], 200)]);
+
+        // file store path is writable in tests; force a missing store name to trigger catch.
+        $client = $this->client(cacheTtl: 60, cacheStore: 'missing-store-for-pokeapi');
+
+        $payload = $client->getPokemon(25);
+
+        $this->assertSame('pikachu', $payload['name']);
+        Http::assertSentCount(1);
     }
 }
