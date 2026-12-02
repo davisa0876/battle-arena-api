@@ -19,7 +19,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        if (app()->environment('production')) {
+        // Prefer isProduction(): phpunit forces APP_ENV=testing via env, while
+        // detectEnvironment()/isProduction() reflect the active application env.
+        if (app()->isProduction()) {
             throw new RuntimeException(
                 'DatabaseSeeder is forbidden in production. Use catalog/combat import Artisan commands instead.',
             );

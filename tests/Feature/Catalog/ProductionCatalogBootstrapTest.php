@@ -22,11 +22,13 @@ class ProductionCatalogBootstrapTest extends TestCase
     public function test_database_seeder_is_forbidden_in_production(): void
     {
         $this->app->detectEnvironment(fn (): string => 'production');
+        $this->assertTrue($this->app->isProduction());
 
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('DatabaseSeeder is forbidden in production');
 
-        $this->seed(DatabaseSeeder::class);
+        // Call run() directly: $this->seed()/artisan may swallow or remap exceptions.
+        (new DatabaseSeeder)->setContainer($this->app)->run();
     }
 
     public function test_national_batch_imports_only_missing_species_and_reports_progress(): void
