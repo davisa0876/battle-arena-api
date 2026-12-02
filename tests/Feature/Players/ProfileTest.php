@@ -26,7 +26,7 @@ class ProfileTest extends TestCase
             ->assertJsonPath('data.profile.bio', 'Water types')
             ->assertJsonPath('data.profile.avatar_url', null)
             ->assertJsonPath('data.trainer.level', 1)
-            ->assertJsonPath('data.trainer.xp_for_next_level', 100)
+            ->assertJsonPath('data.trainer.xp_for_next_level', 50)
             ->assertJsonPath('data.onboarding.starter_selected', false)
             ->assertJsonMissingPath('data.password')
             ->assertJsonMissingPath('data.remember_token');
