@@ -103,16 +103,14 @@ jobs:
             --no-fail-on-empty-changeset \
             --parameter-overrides $SAM_PARAMS
 
-      - name: Optionally run migrations
+      - name: Optionally run migrations (manual dispatch only; prefer Migrate API database workflow)
         if: ${{ inputs.run_migrations }}
         run: |
+          set -euo pipefail
           FUNC=$(aws cloudformation describe-stacks \
             --stack-name "$SAM_STACK_NAME" \
             --query "Stacks[0].Outputs[?OutputKey=='MigrateFunctionName'].OutputValue" \
             --output text)
-          aws lambda invoke \
-            --function-name "$FUNC" \
-            --cli-binary-format raw-in-base64-out \
-            --payload '{"cli":"migrate --force --no-interaction"}' \
-            /tmp/migrate-out.json
-          cat /tmp/migrate-out.json
+          FUNCTION_NAME="$FUNC" CLI='migrate:status --no-interaction' bash scripts/invoke-bref-console.sh
+          FUNCTION_NAME="$FUNC" CLI='migrate --force --no-interaction' bash scripts/invoke-bref-console.sh
+          FUNCTION_NAME="$FUNC" CLI='migrate:status --no-interaction' bash scripts/invoke-bref-console.sh
