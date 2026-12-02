@@ -24,6 +24,8 @@ final class PokeApiClient
         private readonly int $requestDelayMs,
         private readonly int $cacheTtlSeconds,
         private readonly PokeApiCacheStore $cacheStore = PokeApiCacheStore::Array,
+        private readonly int $retrySleepMaxMs = 2000,
+        private readonly int $retryJitterMs = 100,
     ) {}
 
     /**
@@ -128,10 +130,16 @@ final class PokeApiClient
             $response = Http::baseUrl(rtrim($this->baseUrl, '/'))
                 ->acceptJson()
                 ->timeout($this->timeoutSeconds)
-                ->retry($this->retryTimes, $this->retrySleepMs, function ($exception) {
-                    return $exception instanceof ConnectionException
-                        || ($exception instanceof RequestException && $exception->response?->serverError());
-                }, throw: false)
+                ->retry(
+                    times: max(0, $this->retryTimes),
+                    sleepMilliseconds: function (int $attempt): int {
+                        return $this->retryDelayMilliseconds($attempt);
+                    },
+                    when: function (Throwable $exception): bool {
+                        return $this->shouldRetry($exception);
+                    },
+                    throw: false,
+                )
                 ->get($path);
         } catch (ConnectionException $exception) {
             throw new CreatureProviderException(
@@ -166,6 +174,38 @@ final class PokeApiClient
         }
 
         return $payload;
+    }
+
+    private function shouldRetry(Throwable $exception): bool
+    {
+        if ($exception instanceof ConnectionException) {
+            return true;
+        }
+
+        if (! $exception instanceof RequestException) {
+            return false;
+        }
+
+        $status = $exception->response?->status();
+        if ($status === null) {
+            return false;
+        }
+
+        // Retry timeouts/rate limits/server errors only — never permanent 404/410.
+        return $status >= 500 || in_array($status, [408, 425, 429], true);
+    }
+
+    /**
+     * Exponential backoff with bounded jitter: base * 2^(attempt-1) + random(0..jitter).
+     */
+    private function retryDelayMilliseconds(int $attempt): int
+    {
+        $base = max(0, $this->retrySleepMs);
+        $max = max($base, $this->retrySleepMaxMs);
+        $exp = $base * (2 ** max(0, $attempt - 1));
+        $jitter = $this->retryJitterMs > 0 ? random_int(0, $this->retryJitterMs) : 0;
+
+        return (int) min($max, $exp + $jitter);
     }
 
     private function cache(): CacheRepository

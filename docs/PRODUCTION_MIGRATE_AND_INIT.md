@@ -80,21 +80,50 @@ Mapped from `App\Enums\Catalog\BatchWorkflowStatus` (`continue` / `complete` / `
 
 Default workflow settings (confirm in Actions UI):
 
-| Stage | Command | Typical batch |
+| Stage | Command | Typical batch / attempts |
 |---|---|---|
 | Optional reset | `catalog:checkpoint-reset` | Only when intentionally wiping checkpoints |
-| National creatures | `catalog:import-national-batch --batch=15` | Until `BA_STATUS=COMPLETE` |
-| Combat learnsets | `combat:import-learnsets-batch --batch=10` | Until `BA_STATUS=COMPLETE` |
+| National creatures | `catalog:import-national-batch --batch=15` | Until `BA_STATUS=COMPLETE` (`max_creature_attempts` default **90**) |
+| Combat learnsets | `combat:import-learnsets-batch --batch=5` | Until `BA_STATUS=COMPLETE` (`max_combat_attempts` default **280**) |
 | Validate | `catalog:validate-production --require-complete` | Once |
 | HTTP smoke | `/api/health` + creatures list | Once |
 
-Checkpoints live in PostgreSQL table `catalog_import_checkpoints` (not Redis). Imports are **idempotent**: missing species/learnsets only; re-runs resume gaps. Batches respect the **300s** console timeout. `QUEUE_CONNECTION=sync` (no SQS).
+Combat defaults are sized for the full national dex under the **300s** Console Lambda timeout: batch **5** (not 10) keeps PokéAPI work inside one invocation; **280** attempts cover ~national_count/5 plus transient headroom.
+
+PokéAPI HTTP (Console runtime config):
+
+| Setting | Default | Notes |
+|---|---|---|
+| `POKEAPI_TIMEOUT_SECONDS` | **15** | Per-request; raised from 8 after production `cURL error 28` on `/move/*` |
+| `POKEAPI_RETRY_TIMES` | **3** | Total attempts; retries timeouts, 408/425/429, and 5xx only |
+| `POKEAPI_RETRY_SLEEP_MS` / `_MAX_MS` / `_JITTER_MS` | 200 / 2000 / 100 | Exponential backoff + jitter |
+| `POKEAPI_REQUEST_DELAY_MS` | 100 | Spacing between distinct requests |
+| `POKEAPI_CACHE_STORE` | `array` | Invocation-scoped only — never bulk JSON in Upstash |
+
+Combat learnset import resolves moves in this order: **in-memory cache → existing `moves` rows in PostgreSQL → PokéAPI**. Persisted engine-eligible moves are reused across Lambda invocations so the same `/move/{id}` payload is not re-downloaded every batch. Learnset rows for a creature are written in **one transaction after every move ref resolves**; a mid-import timeout/5xx aborts with **no partial learnset replace**, so the creature stays in the missing set and remains retryable (not permanently skipped).
+
+Checkpoints live in PostgreSQL table `catalog_import_checkpoints` (not Redis). Imports are **idempotent**: missing species/learnsets only; re-runs resume gaps. `QUEUE_CONNECTION=sync` (no SQS).
+
+### Console invoke timeouts (GitHub Actions → Lambda)
+
+`scripts/invoke-bref-console.sh` must out-wait the Console function (CloudWatch showed ~100s successful batches while the CLI default **60s** read timeout aborted first):
+
+| Setting | Value | Why |
+|---|---|---|
+| Console Lambda timeout / memory | **300s** / **1024 MB** (unchanged) | Hard stop inside AWS |
+| `--cli-read-timeout` | **360** | Wait past Lambda timeout; avoid “Read timeout on endpoint URL” |
+| `--cli-connect-timeout` | **15** | Fail fast on connect issues |
+| `AWS_MAX_ATTEMPTS=1` | scoped to the invoke | No automatic CLI retries that could double-run Artisan after ambiguous transport errors |
+
+Invocation stays **synchronous**. `FunctionError` and Bref Artisan `exitCode` validation are unchanged (`parse-bref-console-payload.php`).
+
+**Deploy note:** workflow/script CLI timeout defaults apply from the Actions checkout (**no Lambda redeploy**). PokéAPI timeout/retry changes and PostgreSQL move reuse live in Console PHP — **API/Console redeploy is required** before production init picks them up.
 
 ### Recovery after partial failure
 
 1. Do **not** reset checkpoints unless you intend to re-evaluate from scratch.
-2. Fix infra cause (Redis quota, Neon, PokéAPI rate limit, Lambda timeout).
-3. Re-run **Init production catalog data** — resumes from DB + checkpoints.
+2. Fix infra cause (Redis quota, Neon, PokéAPI rate limit, Lambda timeout, CLI read timeout).
+3. Re-run **Init production catalog data** (optionally `skip_creatures=true` once creatures are complete) — resumes from DB + checkpoints.
 4. Transient infra/provider failures must **not** permanently skip creatures (only true permanent provider failures belong in learnset skip meta).
 
 ### Species that can never be imported
@@ -160,7 +189,7 @@ Local Compose:
 docker compose exec api php artisan migrate
 docker compose exec api php artisan catalog:import-national-batch --batch=15
 # repeat until BA_STATUS=COMPLETE
-docker compose exec api php artisan combat:import-learnsets-batch --batch=10
+docker compose exec api php artisan combat:import-learnsets-batch --batch=5
 # repeat until BA_STATUS=COMPLETE
 docker compose exec api php artisan catalog:validate-production --require-complete
 ```

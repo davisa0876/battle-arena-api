@@ -29,15 +29,19 @@ class PokeApiClientTest extends TestCase
         int $cacheTtl = 0,
         string $baseUrl = self::BASE_URL,
         PokeApiCacheStore $cacheStore = PokeApiCacheStore::Array,
+        int $retrySleepMs = 0,
+        int $retryJitterMs = 0,
     ): PokeApiClient {
         return new PokeApiClient(
             baseUrl: $baseUrl,
             timeoutSeconds: 1.0,
             retryTimes: $retryTimes,
-            retrySleepMs: 0,
+            retrySleepMs: $retrySleepMs,
             requestDelayMs: 0,
             cacheTtlSeconds: $cacheTtl,
             cacheStore: $cacheStore,
+            retrySleepMaxMs: 2000,
+            retryJitterMs: $retryJitterMs,
         );
     }
 
@@ -275,6 +279,42 @@ class PokeApiClientTest extends TestCase
             $this->assertStringContainsString('Simulated timeout', $exception->getMessage());
             $this->assertInstanceOf(ConnectionException::class, $exception->getPrevious());
         }
+    }
+
+    #[Test]
+    public function test_connection_timeouts_are_retried_before_failing(): void
+    {
+        $attempts = 0;
+        Http::fake(function () use (&$attempts) {
+            $attempts++;
+            throw new ConnectionException('cURL error 28: Operation timed out after 8000 milliseconds');
+        });
+
+        try {
+            $this->client(retryTimes: 3, retrySleepMs: 1)->getMove(126);
+            $this->fail('Expected CreatureProviderException.');
+        } catch (CreatureProviderException $exception) {
+            $this->assertStringContainsString('connection failed', $exception->getMessage());
+            $this->assertStringContainsString('/move/126', $exception->getMessage());
+            $this->assertFalse($exception->isPermanent());
+        }
+
+        $this->assertSame(3, $attempts);
+    }
+
+    #[Test]
+    public function test_rate_limit_responses_are_retried(): void
+    {
+        Http::fake([
+            'pokeapi.test/move/1' => Http::sequence()
+                ->push('slow down', 429)
+                ->push(['id' => 1, 'name' => 'pound'], 200),
+        ]);
+
+        $payload = $this->client(retryTimes: 2, retrySleepMs: 1)->getMove(1);
+
+        $this->assertSame('pound', $payload['name']);
+        Http::assertSentCount(2);
     }
 
     #[Test]
