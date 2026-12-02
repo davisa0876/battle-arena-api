@@ -6,8 +6,11 @@ declare(strict_types=1);
  * Exit 0 when stdin/arg looks like Laravel's empty-DB migrate:status error.
  * Usage: php scripts/is-missing-migration-table.php <<< "$output"
  *        php scripts/is-missing-migration-table.php /path/to/output.txt
+ *
+ * Intentionally avoids Composer autoload — migrate-aws runners only check out
+ * the repo and must classify empty-DB status without installing vendor/.
  */
-require dirname(__DIR__).'/vendor/autoload.php';
+require_once dirname(__DIR__).'/app/Support/MigrateStatusOutput.php';
 
 use App\Support\MigrateStatusOutput;
 

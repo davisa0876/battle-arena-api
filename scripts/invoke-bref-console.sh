@@ -41,7 +41,9 @@ if [ "$INVOKE_RC" -ne 0 ]; then
 fi
 
 if echo "$INVOKE_META" | grep -Eq '"FunctionError"[[:space:]]*:[[:space:]]*"[^"]+"'; then
-  echo "::error::Lambda FunctionError set — Artisan command failed." >&2
+  # Plain stderr only — callers (e.g. empty-DB migrate:status) may treat some
+  # FunctionErrors as expected. They emit ::error:: themselves on real failures.
+  echo "Lambda FunctionError set — Artisan command failed." >&2
   if [ -f "$OUT_FILE" ]; then
     php -r '$p=json_decode(file_get_contents($argv[1]), true); echo is_array($p)?($p["errorMessage"]??$p["output"]??json_encode($p)):file_get_contents($argv[1]);' "$OUT_FILE" >&2 || cat "$OUT_FILE" >&2
   fi
