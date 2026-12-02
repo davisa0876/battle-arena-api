@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Application\Catalog;
 
 use App\Infrastructure\External\PokeApi\PokeApiClient;
-use Illuminate\Redis\Connections\Connection;
 use Illuminate\Support\Facades\Redis;
 use InvalidArgumentException;
 use RuntimeException;
@@ -116,18 +115,26 @@ final class PokeApiCachePurgeService
     }
 
     /**
+     * Accepts Laravel Redis Connection or a test double with the same command surface.
+     *
      * @param  list<string>  $keys
      */
-    private function deleteBatch(Connection $redis, array $keys): int
+    private function deleteBatch(object $redis, array $keys): int
     {
         if ($keys === []) {
             return 0;
         }
 
         try {
-            return (int) $redis->command('unlink', $keys);
+            /** @var mixed $unlinked */
+            $unlinked = $redis->command('unlink', $keys);
+
+            return (int) $unlinked;
         } catch (Throwable) {
-            return (int) $redis->del(...$keys);
+            /** @var mixed $deleted */
+            $deleted = $redis->del(...$keys);
+
+            return (int) $deleted;
         }
     }
 }

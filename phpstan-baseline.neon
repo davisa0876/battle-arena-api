@@ -67,12 +67,6 @@ parameters:
 			path: app/Application/Battles/CombatLogBuilder.php
 
 		-
-			message: '#^Method App\\Application\\Battles\\CombatMovesImportService\:\:importFromPokeApi\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: app/Application/Battles/CombatMovesImportService.php
-
-		-
 			message: '#^Parameter \#1 \$creature of method App\\Application\\Battles\\CombatantFactory\:\:fromCreature\(\) expects App\\Domain\\Creatures\\Models\\Creature, Illuminate\\Database\\Eloquent\\Model given\.$#'
 			identifier: argument.type
 			count: 1
