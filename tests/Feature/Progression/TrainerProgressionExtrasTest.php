@@ -26,24 +26,24 @@ class TrainerProgressionExtrasTest extends TestCase
     public function test_cumulative_thresholds_follow_the_curve(): void
     {
         $this->assertSame(0, $this->service->totalXpForLevel(1));
-        $this->assertSame(100, $this->service->totalXpForLevel(2));
-        $this->assertSame(300, $this->service->totalXpForLevel(3));
-        $this->assertSame(600, $this->service->totalXpForLevel(4));
+        $this->assertSame(50, $this->service->totalXpForLevel(2));
+        $this->assertSame(150, $this->service->totalXpForLevel(3));
+        $this->assertSame(300, $this->service->totalXpForLevel(4));
 
-        $this->assertSame(1, $this->service->levelForTotalXp(99));
-        $this->assertSame(2, $this->service->levelForTotalXp(100));
-        $this->assertSame(2, $this->service->levelForTotalXp(299));
-        $this->assertSame(3, $this->service->levelForTotalXp(300));
+        $this->assertSame(1, $this->service->levelForTotalXp(49));
+        $this->assertSame(2, $this->service->levelForTotalXp(50));
+        $this->assertSame(2, $this->service->levelForTotalXp(149));
+        $this->assertSame(3, $this->service->levelForTotalXp(150));
     }
 
     public function test_formula_follows_configuration(): void
     {
-        config(['game.progression.xp_increment_per_level' => 50]);
+        config(['game.progression.xp_increment_per_level' => 100]);
 
-        $this->assertSame(50, $this->service->xpToAdvance(1));
-        $this->assertSame(100, $this->service->xpToAdvance(2));
-        $this->assertSame(150, $this->service->xpToAdvance(3));
-        $this->assertSame(150, $this->service->totalXpForLevel(3)); // 50*2*3/2
+        $this->assertSame(100, $this->service->xpToAdvance(1));
+        $this->assertSame(200, $this->service->xpToAdvance(2));
+        $this->assertSame(300, $this->service->xpToAdvance(3));
+        $this->assertSame(300, $this->service->totalXpForLevel(3)); // 100*2*3/2
     }
 
     public function test_invalid_levels_are_rejected(): void
@@ -54,15 +54,15 @@ class TrainerProgressionExtrasTest extends TestCase
 
     public function test_snapshot_mid_level_and_progress_percent(): void
     {
-        // Level 2 starts at 100 XP; span to level 3 is 200 XP.
-        $user = $this->makePlayer(progress: ['total_xp' => 200, 'level' => 2]);
+        // Level 2 starts at 50 XP; span to level 3 is 100 XP.
+        $user = $this->makePlayer(progress: ['total_xp' => 100, 'level' => 2]);
 
         $snapshot = $this->service->snapshot($user->progress);
 
         $this->assertSame(2, $snapshot->level);
-        $this->assertSame(100, $snapshot->xpIntoLevel);
-        $this->assertSame(200, $snapshot->xpForNextLevel);
-        $this->assertSame(100, $snapshot->xpToNextLevel);
+        $this->assertSame(50, $snapshot->xpIntoLevel);
+        $this->assertSame(100, $snapshot->xpForNextLevel);
+        $this->assertSame(50, $snapshot->xpToNextLevel);
         $this->assertSame(50.0, $snapshot->progressPercent);
         $this->assertFalse($snapshot->isMaxLevel);
     }

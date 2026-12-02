@@ -21,7 +21,8 @@ class AwardXpCommandTest extends TestCase
 
         $progress = $user->fresh()->progress;
         $this->assertSame(175, $progress->total_xp);
-        $this->assertSame(2, $progress->level);
+        // Curve with increment 50: L2@50, L3@150, L4@300 → 175 XP is level 3.
+        $this->assertSame(3, $progress->level);
         $this->assertDatabaseHas('player_xp_events', ['idempotency_key' => 'c', 'source_type' => 'qa']);
     }
 
