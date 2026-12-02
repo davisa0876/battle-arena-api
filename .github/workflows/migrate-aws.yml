@@ -1,7 +1,7 @@
 name: Migrate API database (AWS)
 
 # Manual only. Uses the dedicated migrate Lambda + Neon migrator URL.
-# Never runs on pull_request / push. Concurrent runs are blocked.
+# Never runs on pull_request / push. Concurrent runs are blocked (shared with deploy migrate job).
 on:
   workflow_dispatch:
     inputs:
@@ -71,21 +71,8 @@ jobs:
           fi
           echo "name=$FUNC" >> "$GITHUB_OUTPUT"
 
-      - name: migrate:status (before)
+      - name: Run migrations (empty DB safe)
         env:
           FUNCTION_NAME: ${{ steps.fn.outputs.name }}
-          CLI: "migrate:status --no-interaction"
-        run: bash scripts/invoke-bref-console.sh
-
-      - name: migrate --force
-        if: ${{ !inputs.skip_migrate }}
-        env:
-          FUNCTION_NAME: ${{ steps.fn.outputs.name }}
-          CLI: "migrate --force --no-interaction"
-        run: bash scripts/invoke-bref-console.sh
-
-      - name: migrate:status (after)
-        env:
-          FUNCTION_NAME: ${{ steps.fn.outputs.name }}
-          CLI: "migrate:status --no-interaction"
-        run: bash scripts/invoke-bref-console.sh
+          SKIP_MIGRATE: ${{ inputs.skip_migrate }}
+        run: bash scripts/run-aws-migrations.sh

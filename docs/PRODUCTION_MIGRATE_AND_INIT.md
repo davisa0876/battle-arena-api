@@ -36,12 +36,12 @@ Actions → **Migrate API database (AWS)** on `main`.
 
 1. Assumes OIDC role.
 2. Resolves `MigrateFunctionName` (dedicated Neon migrator credentials only).
-3. `migrate:status` (safe on empty DB — all Pending).
+3. `migrate:status` via `scripts/run-aws-migrations.sh` — **“Migration table not found” is allowed** on a fresh DB.
 4. `migrate --force --no-interaction` (unless “status only”).
-5. `migrate:status` again.
-6. Fails the job on Lambda `FunctionError` or non-zero Bref/`exitCode` (`scripts/invoke-bref-console.sh`).
+5. `migrate:status` again (must succeed; missing table is **not** allowed after migrate).
+6. Fails the job on connection/permission/Lambda/`FunctionError`/non-zero Artisan exit.
 
-Concurrency group: `migrate-aws-api` (no overlapping migrates).
+Concurrency group: `migrate-aws-api` (shared with the optional post-deploy migrate job — no overlapping migrates).
 
 Local Compose equivalent:
 
