@@ -204,20 +204,6 @@ jobs:
             --no-fail-on-empty-changeset \
             --parameter-overrides $SAM_PARAMS
 
-      - name: Optionally run migrations (manual dispatch only)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_migrations }}
-        run: |
-          FUNC=$(aws cloudformation describe-stacks \
-            --stack-name "$SAM_STACK_NAME" \
-            --query "Stacks[0].Outputs[?OutputKey=='MigrateFunctionName'].OutputValue" \
-            --output text)
-          aws lambda invoke \
-            --function-name "$FUNC" \
-            --cli-binary-format raw-in-base64-out \
-            --payload '{"cli":"migrate --force --no-interaction"}' \
-            /tmp/migrate-out.json
-          cat /tmp/migrate-out.json
-
       - name: Resolve HttpApiUrl for smoke tests
         id: api_url
         run: |
@@ -236,3 +222,55 @@ jobs:
         env:
           API_BASE: ${{ steps.api_url.outputs.url }}
         run: bash scripts/post-deploy-smoke.sh
+
+  migrate:
+    name: Optional post-deploy migrate
+    needs: build-and-deploy
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_migrations }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Shared with migrate-aws.yml so migrate and deploy-migrate never overlap.
+    concurrency:
+      group: migrate-aws-api
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Require the main branch
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Migrations are only allowed from main (selected: $GITHUB_REF)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Assume the deployment role (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: api-deploy-migrate-${{ github.run_id }}
+
+      - name: Resolve migrate function name
+        id: fn
+        run: |
+          set -euo pipefail
+          FUNC=$(aws cloudformation describe-stacks \
+            --stack-name "$SAM_STACK_NAME" \
+            --query "Stacks[0].Outputs[?OutputKey=='MigrateFunctionName'].OutputValue" \
+            --output text)
+          if [ -z "$FUNC" ] || [ "$FUNC" = "None" ]; then
+            echo "::error::MigrateFunctionName output missing."
+            exit 1
+          fi
+          echo "name=$FUNC" >> "$GITHUB_OUTPUT"
+
+      - name: Run migrations (empty DB safe)
+        env:
+          FUNCTION_NAME: ${{ steps.fn.outputs.name }}
+          SKIP_MIGRATE: "false"
+        run: bash scripts/run-aws-migrations.sh

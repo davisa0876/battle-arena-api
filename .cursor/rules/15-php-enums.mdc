@@ -1,0 +1,17 @@
+---
+description: Prefer PHP backed enums for domain/status vocabulary
+globs: app/**/*.php
+alwaysApply: false
+---
+
+# PHP enums
+
+- Use **backed string enums** for finite vocabularies (statuses, checkpoint keys, cache stores, workflow BA_STATUS values). Do not add new `public const STATUS_*` / `KEY_*` string bags on models for new code.
+- Place enums next to the owning layer:
+  - Domain: `app/Domain/<Context>/Enums/`
+  - Application: `app/Application/<Context>/Enums/`
+  - Infrastructure: `app/Infrastructure/<Context>/Enums/`
+- Persist enum values via Eloquent `casts()` when the column stores the enum (e.g. `CatalogImportStatus`).
+- Wire config/env through `Enum::tryFrom` / a small `fromConfig()` helper that falls back safely (never throw on unknown env for optional stores).
+- Machine lines for Actions (`BA_STATUS=…`) must go through the enum helper (e.g. `BatchWorkflowStatus::toBaStatusLine()`), not hand-built strings.
+- Migrating legacy model constants is incremental: convert the touched context first; do not rewrite unrelated PvP/PvE status constants in the same change unless required.

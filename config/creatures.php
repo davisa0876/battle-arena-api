@@ -22,6 +22,9 @@ return [
             'retry_sleep_ms' => (int) env('POKEAPI_RETRY_SLEEP_MS', 250),
             'request_delay_ms' => (int) env('POKEAPI_REQUEST_DELAY_MS', 100),
             'cache_ttl_seconds' => (int) env('POKEAPI_CACHE_TTL_SECONDS', 3600),
+            // Default array: keep bulky PokéAPI JSON off Redis (Upstash free-tier).
+            // Scoped to the PHP process / Lambda invocation; Redis stays for sessions/runtime.
+            'cache_store' => env('POKEAPI_CACHE_STORE', 'array'),
         ],
     ],
 

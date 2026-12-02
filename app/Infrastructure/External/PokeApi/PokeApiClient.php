@@ -3,13 +3,19 @@
 namespace App\Infrastructure\External\PokeApi;
 
 use App\Application\Creatures\Exceptions\CreatureProviderException;
+use App\Infrastructure\External\PokeApi\Enums\PokeApiCacheStore;
+use Illuminate\Contracts\Cache\Repository as CacheRepository;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 final class PokeApiClient
 {
+    public const CACHE_KEY_PREFIX = 'pokeapi:';
+
     public function __construct(
         private readonly string $baseUrl,
         private readonly float $timeoutSeconds,
@@ -17,6 +23,7 @@ final class PokeApiClient
         private readonly int $retrySleepMs,
         private readonly int $requestDelayMs,
         private readonly int $cacheTtlSeconds,
+        private readonly PokeApiCacheStore $cacheStore = PokeApiCacheStore::Array,
     ) {}
 
     /**
@@ -24,7 +31,7 @@ final class PokeApiClient
      */
     public function getPokemon(int $externalId): array
     {
-        return $this->getJson("/pokemon/{$externalId}", "pokeapi:pokemon:{$externalId}");
+        return $this->getJson("/pokemon/{$externalId}", self::CACHE_KEY_PREFIX."pokemon:{$externalId}");
     }
 
     /**
@@ -32,7 +39,7 @@ final class PokeApiClient
      */
     public function getPokemonSpecies(int $speciesExternalId): array
     {
-        return $this->getJson("/pokemon-species/{$speciesExternalId}", "pokeapi:species:{$speciesExternalId}");
+        return $this->getJson("/pokemon-species/{$speciesExternalId}", self::CACHE_KEY_PREFIX."species:{$speciesExternalId}");
     }
 
     /**
@@ -43,7 +50,7 @@ final class PokeApiClient
     {
         $key = is_int($idOrSlug) ? (string) $idOrSlug : mb_strtolower(trim($idOrSlug));
 
-        return $this->getJson("/move/{$key}", "pokeapi:move:{$key}");
+        return $this->getJson("/move/{$key}", self::CACHE_KEY_PREFIX."move:{$key}");
     }
 
     /**
@@ -53,7 +60,7 @@ final class PokeApiClient
      */
     public function listSpeciesExternalIds(): array
     {
-        $payload = $this->getJson('/pokemon-species?limit=1&offset=0', 'pokeapi:species:count');
+        $payload = $this->getJson('/pokemon-species?limit=1&offset=0', self::CACHE_KEY_PREFIX.'species:count');
         $count = (int) ($payload['count'] ?? 0);
         if ($count < 1) {
             throw new CreatureProviderException('PokéAPI returned an empty pokemon-species catalog.');
@@ -66,7 +73,7 @@ final class PokeApiClient
         while ($offset < $count) {
             $page = $this->getJson(
                 "/pokemon-species?limit={$limit}&offset={$offset}",
-                "pokeapi:species:page:{$offset}:{$limit}",
+                self::CACHE_KEY_PREFIX."species:page:{$offset}:{$limit}",
             );
 
             foreach ($page['results'] ?? [] as $row) {
@@ -91,14 +98,23 @@ final class PokeApiClient
         return $ids;
     }
 
+    public function cacheStore(): PokeApiCacheStore
+    {
+        return $this->cacheStore;
+    }
+
+    public function cacheStoreName(): string
+    {
+        return $this->cacheStore->value;
+    }
+
     /**
      * @return array<string, mixed>
      */
     private function getJson(string $path, string $cacheKey): array
     {
         if ($this->cacheTtlSeconds > 0) {
-            /** @var array<string, mixed>|null $cached */
-            $cached = Cache::get($cacheKey);
+            $cached = $this->readCache($cacheKey);
             if (is_array($cached)) {
                 return $cached;
             }
@@ -146,9 +162,52 @@ final class PokeApiClient
         }
 
         if ($this->cacheTtlSeconds > 0) {
-            Cache::put($cacheKey, $payload, $this->cacheTtlSeconds);
+            $this->writeCache($cacheKey, $payload);
         }
 
         return $payload;
+    }
+
+    private function cache(): CacheRepository
+    {
+        return Cache::store($this->cacheStore->value);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function readCache(string $cacheKey): ?array
+    {
+        try {
+            /** @var array<string, mixed>|null $cached */
+            $cached = $this->cache()->get($cacheKey);
+
+            return is_array($cached) ? $cached : null;
+        } catch (Throwable $exception) {
+            Log::warning('pokeapi.cache_get_failed', [
+                'store' => $this->cacheStore->value,
+                'key' => $cacheKey,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function writeCache(string $cacheKey, array $payload): void
+    {
+        try {
+            $this->cache()->put($cacheKey, $payload, $this->cacheTtlSeconds);
+        } catch (Throwable $exception) {
+            // Never fail imports because a response cache backend is full or unavailable.
+            Log::warning('pokeapi.cache_put_failed', [
+                'store' => $this->cacheStore->value,
+                'key' => $cacheKey,
+                'message' => $exception->getMessage(),
+            ]);
+        }
     }
 }

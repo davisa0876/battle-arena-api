@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Application\Config\ProductionRuntimeGuard;
 use App\Application\Creatures\Contracts\CreatureCatalogProvider;
 use App\Domain\OwnedCreatures\Models\OwnedCreature;
+use App\Infrastructure\External\PokeApi\Enums\PokeApiCacheStore;
 use App\Infrastructure\External\PokeApi\PokeApiClient;
 use App\Infrastructure\External\PokeApi\PokeApiCombatMapper;
 use App\Infrastructure\External\PokeApi\PokeApiCreatureMapper;
@@ -36,6 +37,9 @@ class AppServiceProvider extends ServiceProvider
                 retrySleepMs: (int) $config['retry_sleep_ms'],
                 requestDelayMs: (int) $config['request_delay_ms'],
                 cacheTtlSeconds: (int) $config['cache_ttl_seconds'],
+                cacheStore: PokeApiCacheStore::fromConfig(
+                    isset($config['cache_store']) ? (string) $config['cache_store'] : null,
+                ),
             );
         });
 

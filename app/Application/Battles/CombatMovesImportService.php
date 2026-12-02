@@ -31,6 +31,7 @@ final class CombatMovesImportService
     ) {}
 
     /**
+     * @param  list<string>|null  $slugs
      * @return array{
      *   source: string,
      *   creatures: int,
@@ -38,11 +39,10 @@ final class CombatMovesImportService
      *   learnable_links: int,
      *   type_rows: int,
      *   skipped_creatures: int,
+     *   permanent_skip_creature_ids: list<int>,
+     *   transient_fail_creature_ids: list<int>,
      *   errors: list<string>
      * }
-     */
-    /**
-     * @param  list<string>|null  $slugs
      */
     public function importFromPokeApi(?int $creatureLimit = null, ?array $slugs = null): array
     {
@@ -53,6 +53,10 @@ final class CombatMovesImportService
         $learnableLinks = 0;
         $skipped = 0;
         $processed = 0;
+        /** @var list<int> $permanentSkipIds */
+        $permanentSkipIds = [];
+        /** @var list<int> $transientFailIds */
+        $transientFailIds = [];
 
         /** @var array<int, Move> $moveCache keyed by PokéAPI move id */
         $moveCache = [];
@@ -75,6 +79,8 @@ final class CombatMovesImportService
                 &$skipped,
                 &$processed,
                 &$moveCache,
+                &$permanentSkipIds,
+                &$transientFailIds,
             ): bool {
                 foreach ($chunk as $creature) {
                     if ($creatureLimit !== null && $creatureLimit > 0 && $processed >= $creatureLimit) {
@@ -87,16 +93,28 @@ final class CombatMovesImportService
                         $result = $this->importCreatureLearnset($creature, $versionGroup, $moveCache);
                         $movesUpserted += $result['moves_upserted'];
                         $learnableLinks += $result['learnable_links'];
+                        if ($result['learnable_links'] === 0 && $result['empty_learnset']) {
+                            $permanentSkipIds[] = (int) $creature->id;
+                            $skipped++;
+                            $errors[] = "creature:{$creature->slug}: no engine-eligible learnset for version group";
+                        }
                     } catch (CreatureProviderException $e) {
                         $skipped++;
                         $errors[] = "creature:{$creature->slug}: {$e->getMessage()}";
+                        if ($this->isPermanentProviderFailure($e)) {
+                            $permanentSkipIds[] = (int) $creature->id;
+                        } else {
+                            $transientFailIds[] = (int) $creature->id;
+                        }
                         Log::warning('combat.import.creature_failed', [
                             'creature_id' => $creature->id,
                             'slug' => $creature->slug,
                             'message' => $e->getMessage(),
+                            'permanent' => $this->isPermanentProviderFailure($e),
                         ]);
                     } catch (Throwable $e) {
                         $skipped++;
+                        $transientFailIds[] = (int) $creature->id;
                         $errors[] = "creature:{$creature->slug}: {$e->getMessage()}";
                         Log::error('combat.import.creature_unexpected', [
                             'creature_id' => $creature->id,
@@ -116,8 +134,18 @@ final class CombatMovesImportService
             'learnable_links' => $learnableLinks,
             'type_rows' => $typeRows,
             'skipped_creatures' => $skipped,
+            'permanent_skip_creature_ids' => array_values(array_unique($permanentSkipIds)),
+            'transient_fail_creature_ids' => array_values(array_unique($transientFailIds)),
             'errors' => array_slice($errors, 0, 50),
         ];
+    }
+
+    private function isPermanentProviderFailure(CreatureProviderException $exception): bool
+    {
+        $message = $exception->getMessage();
+
+        return str_contains($message, 'HTTP 404')
+            || str_contains($message, 'HTTP 410');
     }
 
     /**
@@ -140,7 +168,7 @@ final class CombatMovesImportService
 
     /**
      * @param  array<int, Move>  $moveCache
-     * @return array{moves_upserted: int, learnable_links: int}
+     * @return array{moves_upserted: int, learnable_links: int, empty_learnset: bool}
      */
     private function importCreatureLearnset(Creature $creature, string $versionGroup, array &$moveCache): array
     {
@@ -167,7 +195,16 @@ final class CombatMovesImportService
 
         // Never wipe an existing learnset when the provider returns nothing usable.
         if ($eligible === []) {
-            return ['moves_upserted' => $movesUpserted, 'learnable_links' => 0];
+            $alreadyHas = CreatureLearnableMove::query()
+                ->where('creature_id', $creature->id)
+                ->where('version_group', $versionGroup)
+                ->exists();
+
+            return [
+                'moves_upserted' => $movesUpserted,
+                'learnable_links' => 0,
+                'empty_learnset' => ! $alreadyHas,
+            ];
         }
 
         $links = $this->db->transaction(function () use ($creature, $versionGroup, $eligible): int {
@@ -207,7 +244,11 @@ final class CombatMovesImportService
             return $ensured;
         });
 
-        return ['moves_upserted' => $movesUpserted, 'learnable_links' => $links];
+        return [
+            'moves_upserted' => $movesUpserted,
+            'learnable_links' => $links,
+            'empty_learnset' => false,
+        ];
     }
 
     private function upsertMove(ExternalMoveData $dto, string $versionGroup): Move
