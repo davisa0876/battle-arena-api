@@ -14,7 +14,7 @@ class MigrateStatusEmptyDatabaseTest extends TestCase
 
     public function test_migrate_status_fails_with_missing_table_message_on_empty_repository(): void
     {
-        Schema::dropIfExists('migrations');
+        Schema::dropAllTables();
 
         $exit = Artisan::call('migrate:status', ['--no-interaction' => true]);
         $output = Artisan::output();
@@ -39,7 +39,8 @@ class MigrateStatusEmptyDatabaseTest extends TestCase
 
     public function test_migrate_force_creates_repository_after_missing_table_status(): void
     {
-        Schema::dropIfExists('migrations');
+        // Simulate a truly empty database (not just a missing repository rowset).
+        Schema::dropAllTables();
         $this->assertFalse(Schema::hasTable('migrations'));
 
         $statusBefore = Artisan::call('migrate:status', ['--no-interaction' => true]);
