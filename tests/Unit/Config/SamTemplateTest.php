@@ -84,9 +84,9 @@ class SamTemplateTest extends TestCase
 
         $api = $this->env('ApiFunction');
         $this->assertSame('true', $api['DB_OMIT_SEARCH_PATH']);
-        $this->assertSame(['Ref' => 'PublicWebSocketUrl'], $api['PUBLIC_WS_URL']);
-        $this->assertSame(['Ref' => 'RealtimeFunctionName'], $api['PVP_REALTIME_LAMBDA_FUNCTION']);
-        $this->assertSame(['Ref' => 'AssetsBucketName'], $api['AWS_BUCKET']);
+        $this->assertSame('!Ref PublicWebSocketUrl', $this->flatten($api['PUBLIC_WS_URL']));
+        $this->assertSame('!Ref RealtimeFunctionName', $this->flatten($api['PVP_REALTIME_LAMBDA_FUNCTION']));
+        $this->assertSame('!Ref AssetsBucketName', $this->flatten($api['AWS_BUCKET']));
         $this->assertArrayNotHasKey('AWS_ACCESS_KEY_ID', $api);
         $this->assertArrayNotHasKey('AWS_SECRET_ACCESS_KEY', $api);
         $this->assertArrayNotHasKey('AWS_ENDPOINT', $api);

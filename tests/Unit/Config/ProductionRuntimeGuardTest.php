@@ -241,11 +241,12 @@ class ProductionRuntimeGuardTest extends TestCase
     {
         $this->app->detectEnvironment(fn (): string => 'production');
         $this->setEnv('PRODUCTION_RUNTIME_GUARD', 'true');
-        $this->setEnv('PUBLIC_WS_URL', 'http://localhost:8081');
 
         $this->configureSafeProductionApplication([
             'pvp.realtime.lambda.function' => '',
         ]);
+        // Must run after configureSafeProductionApplication, which seeds a valid wss:// URL.
+        $this->setEnv('PUBLIC_WS_URL', 'http://localhost:8081');
 
         try {
             $this->app->make(ProductionRuntimeGuard::class)->assertSafe();
