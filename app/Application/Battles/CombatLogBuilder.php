@@ -28,6 +28,8 @@ final class CombatLogBuilder
         $open = null;
         $pendingRecoverIndex = null;
 
+        // Events arrive flat and ordered. AttackStarted opens an exchange and later events fill it in until
+        // the next attack or the end of the battle; recover-skips form their own rows.
         foreach ($normalized as $event) {
             $type = $event['type'];
             $payload = $event['payload'];

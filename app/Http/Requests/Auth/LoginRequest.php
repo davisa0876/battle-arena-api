@@ -29,6 +29,7 @@ class LoginRequest extends FormRequest
         return [
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string', 'max:255'],
+            // Requests that are not from the first-party SPA cannot use cookie sessions, so must name a device.
             'device_name' => [
                 Rule::requiredIf(fn (): bool => ! EnsureFrontendRequestsAreStateful::fromFrontend($this)),
                 'nullable', 'string', 'max:120',

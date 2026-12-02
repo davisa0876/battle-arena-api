@@ -11,6 +11,10 @@ use Illuminate\Support\Carbon;
 use RuntimeException;
 use Throwable;
 
+/**
+ * Issues a short-lived grant that lets the realtime gateway subscribe a member to one room. Only
+ * the SHA-256 of the grant is stored in Redis, with a TTL.
+ */
 final class IssueRoomSubscriptionGrantService
 {
     public function __construct(
@@ -63,6 +67,7 @@ final class IssueRoomSubscriptionGrantService
 
         try {
             $client = $this->redis->connection($connection)->client();
+            // NX: never overwrite an existing grant.
             $set = $client->set($key, $payload, 'EX', $ttl, 'NX');
         } catch (Throwable $e) {
             throw PvpLobbyException::grantUnavailable();

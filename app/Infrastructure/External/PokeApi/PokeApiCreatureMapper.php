@@ -106,6 +106,7 @@ final class PokeApiCreatureMapper
             externalId: $externalId,
             name: Str::title(str_replace('-', ' ', $name)),
             slug: $slug,
+            // PokeAPI reports decimetres and hectograms.
             heightCm: $heightDm === null ? null : $heightDm * 10,
             weightG: $weightHg === null ? null : $weightHg * 100,
             baseHp: $stats['baseHp'],

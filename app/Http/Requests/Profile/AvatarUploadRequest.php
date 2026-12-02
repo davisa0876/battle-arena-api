@@ -19,6 +19,7 @@ class AvatarUploadRequest extends FormRequest
         $config = config('game.avatar');
 
         return [
+            // First line of defence; AvatarImageProcessor decodes and re-encodes whatever passes.
             'avatar' => [
                 'required',
                 'file',

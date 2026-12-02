@@ -7,9 +7,17 @@ use App\Domain\Pvp\Models\PvpRequestReplay;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Request replay store for lobby operations, keyed by (user, operation, idempotency key). In-battle
+ * actions use their own records in pvp_battle_actions.
+ */
 final class PvpIdempotencyStore
 {
     /**
+     * Runs $callback once per key and returns the stored response on repeats. Without a key the
+     * callback simply runs. Callback and record share a transaction, so a failed operation stores
+     * nothing and may be retried.
+     *
      * @param  array<string, mixed>  $fingerprint
      * @param  callable(): array{status:int, body:array<string, mixed>}  $callback
      * @return array{status:int, body:array<string, mixed>}

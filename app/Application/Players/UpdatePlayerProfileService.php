@@ -25,6 +25,7 @@ class UpdatePlayerProfileService
             $profile->fill(array_intersect_key($data, array_flip(self::EDITABLE)));
             $profile->save();
 
+            // users.name mirrors the display name.
             if ($profile->wasChanged('display_name')) {
                 $user->forceFill(['name' => $profile->display_name])->save();
             }

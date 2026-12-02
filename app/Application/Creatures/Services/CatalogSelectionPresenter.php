@@ -43,6 +43,7 @@ final class CatalogSelectionPresenter
             return $this->flags(false, null, 'unauthenticated');
         }
 
+        // Presentation mirror of the checks CreatureAcquisitionService enforces; keep the two aligned.
         $context = $this->context($request, $user);
         $creatureId = (int) $creature->id;
 

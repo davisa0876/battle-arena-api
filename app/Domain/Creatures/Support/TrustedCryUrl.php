@@ -52,6 +52,7 @@ final class TrustedCryUrl
         }
 
         $path = (string) ($parts['path'] ?? '');
+        // The host serves any public repository, so the path must also point at the PokeAPI cries repo.
         if (! str_contains($path, '/PokeAPI/cries/')) {
             return false;
         }

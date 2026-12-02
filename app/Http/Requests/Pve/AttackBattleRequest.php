@@ -26,6 +26,9 @@ final class AttackBattleRequest extends FormRequest
         ];
     }
 
+    /**
+     * The three attack modes are mutually exclusive and one is required.
+     */
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {

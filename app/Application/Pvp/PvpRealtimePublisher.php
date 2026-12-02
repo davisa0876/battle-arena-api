@@ -29,6 +29,7 @@ final class PvpRealtimePublisher
             return;
         }
 
+        // 'v' versions the envelope contract shared with battle-arena-realtime.
         $envelope = [
             'v' => 1,
             'type' => $type,

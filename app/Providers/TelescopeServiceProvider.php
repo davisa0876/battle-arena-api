@@ -72,6 +72,9 @@ class TelescopeServiceProvider extends TelescopeApplicationServiceProvider
         });
     }
 
+    /**
+     * Checks the requested Host header; this gate applies to local installs only.
+     */
     private function isLoopbackHost(Request $request): bool
     {
         $host = strtolower($request->getHost());

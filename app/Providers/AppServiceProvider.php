@@ -53,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Fail the boot rather than serve traffic with an unsafe production configuration.
         $this->app->make(ProductionRuntimeGuard::class)->assertSafe();
 
         Gate::policy(OwnedCreature::class, OwnedCreaturePolicy::class);
@@ -61,6 +62,10 @@ class AppServiceProvider extends ServiceProvider
         $this->configureAuthNotifications();
     }
 
+    /**
+     * Login is keyed by email and IP; anonymous flows by IP; authenticated flows by user id.
+     * The client IP relies on UseLambdaSourceIp in production.
+     */
     private function configureRateLimiting(): void
     {
         RateLimiter::for('auth-login', fn (Request $request): Limit => Limit::perMinute((int) config('game.rate_limits.login'))

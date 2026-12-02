@@ -10,6 +10,9 @@ use App\Domain\Battle\CombatantSnapshot;
 use App\Domain\Battle\CombatSide;
 use App\Domain\Battle\MoveSnapshot;
 
+/**
+ * Builders for in-memory battle state used by the pure domain tests.
+ */
 final class BattleFixtures
 {
     /**

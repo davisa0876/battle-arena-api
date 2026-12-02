@@ -34,6 +34,7 @@ final class CreatureCatalogService
 
         $search = trim((string) ($filters['search'] ?? ''));
         if ($search !== '') {
+            // LOWER + LIKE keeps the search case-insensitive on every driver; wildcards in input are escaped.
             $query->whereRaw(
                 "LOWER(name) LIKE ? ESCAPE '\\'",
                 ['%'.mb_strtolower($this->escapeLike($search)).'%']
@@ -50,6 +51,9 @@ final class CreatureCatalogService
         return $query->paginate($perPage)->withQueryString();
     }
 
+    /**
+     * Eager loads the parent and two levels of descendants, enough for a three-stage evolution line.
+     */
     public function findBySlug(string $slug): ?Creature
     {
         return Creature::query()

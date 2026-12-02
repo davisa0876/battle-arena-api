@@ -113,6 +113,7 @@ final class PvpOnlineOpponentsService
     {
         $expiryKey = (string) config('pvp.presence.expiry_zset_key', 'battle-arena:presence:expiry');
         $connection = (string) config('pvp.presence.redis_connection', 'ws_tickets');
+        // ZSET scores are expiry times in milliseconds, written by the realtime service.
         $nowMs = (string) (int) floor(microtime(true) * 1000);
 
         try {

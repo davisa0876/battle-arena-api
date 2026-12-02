@@ -42,6 +42,7 @@ class AvatarImageProcessor
             throw AvatarProcessingException::invalidImage();
         }
 
+        // Orientation must be applied now: re-encoding drops the EXIF block that records it.
         if ($info[2] === IMAGETYPE_JPEG) {
             $source = $this->applyExifOrientation($source, $binary);
         }
@@ -51,6 +52,9 @@ class AvatarImageProcessor
         return $this->encode($output);
     }
 
+    /**
+     * Center-crops to a square before resampling.
+     */
     private function squareThumbnail(GdImage $source, int $size): GdImage
     {
         $width = imagesx($source);
@@ -78,6 +82,9 @@ class AvatarImageProcessor
         return $target;
     }
 
+    /**
+     * WebP when GD supports it, otherwise JPEG.
+     */
     private function encode(GdImage $image): ProcessedAvatar
     {
         ob_start();

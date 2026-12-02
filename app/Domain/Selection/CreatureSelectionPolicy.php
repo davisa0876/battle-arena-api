@@ -17,6 +17,9 @@ class CreatureSelectionPolicy
         private readonly Config $config,
     ) {}
 
+    /**
+     * One stage-1 slot per trainer level, up to the configured cap. Totals are cumulative, not per level.
+     */
     public function stage1Allowance(int $trainerLevel): int
     {
         $level = max(1, $trainerLevel);
@@ -47,6 +50,10 @@ class CreatureSelectionPolicy
         return $atUnlock + ($stepsAboveUnlock * $increment);
     }
 
+    /**
+     * Stage 3 is closed until an unlock level is configured. It currently has no allowance formula, so
+     * canSelectStage() stays false for it either way.
+     */
     public function stage3Unlocked(): bool
     {
         $unlock = $this->config->get('game.selection.stage_3.unlock_level');

@@ -6,6 +6,9 @@ use Illuminate\Http\Request;
 
 trait ResolvesPvpIdempotencyKey
 {
+    /**
+     * The Idempotency-Key header takes precedence over the body field.
+     */
     private function idempotencyKey(Request $request): ?string
     {
         $header = $request->header('Idempotency-Key');

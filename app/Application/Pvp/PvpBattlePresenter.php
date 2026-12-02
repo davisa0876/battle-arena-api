@@ -9,6 +9,10 @@ use App\Domain\Pvp\Models\PvpBattle;
 use App\Domain\Pvp\Models\PvpBattleCombatant;
 use App\Models\User;
 
+/**
+ * Viewer-specific JSON shape of a PvP battle. The opponent's moves and the RNG data are never
+ * included; a committed attack exposes only its name and slug.
+ */
 final class PvpBattlePresenter
 {
     /**

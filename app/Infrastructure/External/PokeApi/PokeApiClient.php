@@ -12,6 +12,13 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
+/**
+ * Read-only PokeAPI HTTP client used by catalog imports; live battles never call it.
+ *
+ * Courtesy delay before every uncached request, bounded retries and a response cache. The cache
+ * defaults to the in-process array store (invocation-scoped on Lambda) because bulk responses
+ * exhausted the Redis quota. Cache failures are logged and never fail a request.
+ */
 final class PokeApiClient
 {
     public const CACHE_KEY_PREFIX = 'pokeapi:';
@@ -112,6 +119,9 @@ final class PokeApiClient
 
     /**
      * @return array<string, mixed>
+     *
+     * @throws CreatureProviderException message includes the HTTP status, which
+     *                                   CreatureProviderException::isPermanent() relies on
      */
     private function getJson(string $path, string $cacheKey): array
     {
@@ -176,6 +186,9 @@ final class PokeApiClient
         return $payload;
     }
 
+    /**
+     * Connection errors, 408, 425, 429 and 5xx are worth retrying; other client errors are final.
+     */
     private function shouldRetry(Throwable $exception): bool
     {
         if ($exception instanceof ConnectionException) {
@@ -196,7 +209,8 @@ final class PokeApiClient
     }
 
     /**
-     * Exponential backoff with bounded jitter: base * 2^(attempt-1) + random(0..jitter).
+     * Exponential backoff with bounded jitter: base * 2^(attempt-1) + random(0..jitter),
+     * capped at the configured maximum so retries cannot consume the invocation's time budget.
      */
     private function retryDelayMilliseconds(int $attempt): int
     {

@@ -46,6 +46,7 @@ final class PveBattlePresenter
         $events = $battle->events->all();
         $lastSequence = (int) ($battle->events->max('sequence') ?? 0);
 
+        // On later reads, rebuild the reward from the battle row so the log still shows the XP earned.
         $resolvedReward = $reward;
         if (
             $resolvedReward === null

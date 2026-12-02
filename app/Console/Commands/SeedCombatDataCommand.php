@@ -5,6 +5,9 @@ namespace App\Console\Commands;
 use App\Application\Battles\SeedCombatDataService;
 use Illuminate\Console\Command;
 
+/**
+ * Offline fixture seed for local and CI use. It replaces learnsets, so do not run it over a live import.
+ */
 final class SeedCombatDataCommand extends Command
 {
     protected $signature = 'combat:seed-mvp';

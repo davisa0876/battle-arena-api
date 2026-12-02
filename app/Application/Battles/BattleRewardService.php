@@ -14,7 +14,7 @@ use InvalidArgumentException;
  * Awards trainer XP from a verified completed match result.
  * Clients must never supply the XP amount — only mode + outcome + match id.
  *
- * Battle engine is not implemented; this service is for future wiring and tests.
+ * Shared by PvE completion and PvP combat endings. PvP forfeits and timeouts bypass it.
  */
 class BattleRewardService
 {
@@ -25,7 +25,13 @@ class BattleRewardService
     ) {}
 
     /**
+     * Idempotent per (mode, match, user): a repeated call returns the original XP event.
+     *
+     * `verified` is a server-side assertion and must never be copied from request input.
+     *
      * @param  array{match_id: string, mode: string, outcome: string, verified?: bool}  $result
+     *
+     * @throws InvalidArgumentException for an unverified, malformed or ineligible result
      */
     public function awardForCompletedMatch(User $user, array $result): XpAwardResult
     {

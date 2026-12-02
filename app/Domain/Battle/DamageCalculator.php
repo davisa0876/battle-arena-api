@@ -37,11 +37,13 @@ final class DamageCalculator
         $isImmune = $typeMultiplier <= 0.0;
         $stab = $attacker->hasType($move->typeSlug) ? $rules->stab : 1.0;
 
+        // The move's damage class picks the stat pair: special or physical.
         $offense = $attacker->stat($move->isSpecial() ? 'special_attack' : 'attack');
         $defense = max(1, $defender->stat($move->isSpecial() ? 'special_defense' : 'defense'));
 
         $baseDamage = self::baseDamage($attacker->level, $move->power, $offense, $defense);
 
+        // Floored in two stages so the defense multiplier applies to the already-integer hit.
         $modified = self::floor($baseDamage * ($stab * $typeMultiplier * $randomFactor));
         $final = self::floor($modified * $defenseMultiplier);
 
@@ -55,6 +57,7 @@ final class DamageCalculator
             $minimumApplied = false;
         }
 
+        // Overkill is discarded; the unclamped value is kept on the result for event payloads.
         $clamped = ResourceCalculator::clamp($final, 0, $defender->hpCurrent);
 
         return new DamageResult(
@@ -83,7 +86,8 @@ final class DamageCalculator
     }
 
     /**
-     * RANDOM factor in [min, max]. Consumes exactly one draw, unless the range is degenerate (min == max).
+     * RANDOM factor in [min, max], rounded to 4 decimals. Consumes exactly one draw, unless the
+     * range is degenerate (min == max).
      */
     public static function rollRandomFactor(BattleRules $rules, RandomSource $random): float
     {

@@ -13,6 +13,10 @@ use Illuminate\Console\Command;
 use Laravel\Telescope\Telescope;
 use Throwable;
 
+/**
+ * One bounded step of the production learnset import, driven by the BA_STATUS line. The default
+ * batch is small because every creature needs several provider requests within one invocation.
+ */
 final class ImportCombatLearnsetsBatchCommand extends Command
 {
     protected $signature = 'combat:import-learnsets-batch
@@ -25,6 +29,7 @@ final class ImportCombatLearnsetsBatchCommand extends Command
         ProductionCatalogBootstrapService $bootstrap,
         CatalogImportProgressService $progress,
     ): int {
+        // Bulk provider payloads exceed the default memory limit, more so while Telescope records them.
         if (function_exists('ini_set')) {
             @ini_set('memory_limit', '512M');
         }

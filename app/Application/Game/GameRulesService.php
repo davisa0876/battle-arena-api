@@ -8,6 +8,9 @@ use App\Domain\Progression\TrainerProgressionService;
 use App\Domain\Selection\CreatureSelectionPolicy;
 use Illuminate\Contracts\Config\Repository as Config;
 
+/**
+ * Public, config-derived rules document so clients display server values instead of hardcoding them.
+ */
 class GameRulesService
 {
     public function __construct(

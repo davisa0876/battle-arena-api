@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\App;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
+/**
+ * Local/testing helper. Refuses to run elsewhere, since it bypasses verified match results.
+ */
 class AwardTrainerXpCommand extends Command
 {
     protected $signature = 'trainer:award-xp

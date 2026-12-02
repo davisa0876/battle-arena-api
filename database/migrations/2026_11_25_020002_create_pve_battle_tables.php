@@ -70,6 +70,8 @@ return new class extends Migration
             $table->unique(['battle_combatant_id', 'slot']);
         });
 
+        // The unique (battle, idempotency key) and (battle, sequence) indexes below back up the row lock:
+        // an action cannot be applied twice and event sequences cannot collide.
         Schema::create('battle_actions', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->uuid('battle_id');

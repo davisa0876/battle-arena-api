@@ -11,6 +11,10 @@ use App\Domain\Creatures\Models\CreatureType;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Provider-agnostic catalog import. Upserts by (provider, external_id), so reruns update rows
+ * instead of duplicating them. Incomplete provider data never overwrites an existing creature.
+ */
 final class CreatureImportService
 {
     /**
@@ -28,6 +32,8 @@ final class CreatureImportService
     ) {}
 
     /**
+     * Imports by variety id and relinks evolutions.
+     *
      * @param  list<int>|null  $externalIds
      * @return array{imported: int, updated: int, skipped: int, failed: int, errors: list<string>}
      */
@@ -50,6 +56,9 @@ final class CreatureImportService
     }
 
     /**
+     * Imports the default variety of each species. `permanent_skip_ids` lists species that retrying
+     * cannot fix (not found, no default variety, incomplete data).
+     *
      * @param  list<int>  $speciesExternalIds
      * @return array{imported: int, updated: int, skipped: int, failed: int, errors: list<string>, permanent_skip_ids: list<int>}
      */
@@ -84,6 +93,13 @@ final class CreatureImportService
         return $this->provider->listNationalDexSpeciesIds();
     }
 
+    /**
+     * Rebuilds parent links and evolution stages for the whole provider catalog. Idempotent; run after
+     * batched imports, because a parent may arrive after its child.
+     *
+     * The stage is the length of the ancestor chain; the visited set and depth cap guard against cycles
+     * in provider data. A missing parent leaves the creature at stage 1 until it is imported.
+     */
     public function resolveEvolutionLinks(): void
     {
         $creatures = Creature::query()
@@ -220,6 +236,8 @@ final class CreatureImportService
                 'base_speed' => $payload->baseSpeed,
             ];
 
+            // Media references are only overwritten with non-null values, so a sparse provider response
+            // cannot erase assets already stored.
             if ($existing === null) {
                 $attributes['image_ref'] = $payload->imageRef;
                 $attributes['cry_latest_url'] = $payload->cryLatestUrl;

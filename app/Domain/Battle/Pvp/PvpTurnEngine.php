@@ -17,6 +17,10 @@ use DomainException;
 
 /**
  * Two-human PvP turn orchestrator. Composes {@see CombatExchangeCalculator}.
+ *
+ * Unlike PvE, an attack spans two requests: the attacker commits a move, then the defender reacts.
+ * Resources are spent and randomness is drawn only at resolution. After every resolved turn (or
+ * recover-skip) the roles swap, unless the defender fainted.
  */
 final class PvpTurnEngine
 {
@@ -25,7 +29,7 @@ final class PvpTurnEngine
     ) {}
 
     /**
-     * Commit an immutable attack. No PP/stamina spent yet.
+     * Commit an immutable attack. No PP/stamina spent yet, and the RNG cursor passes through unchanged.
      *
      * @param  int|null  $moveSlot  null => basic_strike
      */
@@ -140,6 +144,9 @@ final class PvpTurnEngine
 
     /**
      * Resolve committed attack with defender reaction.
+     *
+     * @throws DomainException when the actor is not the defender, nothing is pending, or either side
+     *                         cannot pay for its action
      */
     public function resolveDefense(
         PvpBattleState $state,

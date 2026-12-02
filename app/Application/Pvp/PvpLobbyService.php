@@ -12,6 +12,12 @@ use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Private two-player lobbies: invite, accept, decline, cancel, leave and expiry. A trainer may be
+ * committed to only one accepted lobby or battle; pending invitations are replaceable.
+ *
+ * Invitations expire lazily, when a request touches them.
+ */
 final class PvpLobbyService
 {
     public function __construct(
@@ -22,7 +28,12 @@ final class PvpLobbyService
     ) {}
 
     /**
+     * Opens a room and invites one trainer by handle, superseding pending lobbies hosted by either
+     * side. Replayable through the idempotency key.
+     *
      * @return array{status:int, body:array<string, mixed>}
+     *
+     * @throws PvpLobbyException
      */
     public function createRoom(User $host, string $inviteeHandle, ?string $idempotencyKey): array
     {
@@ -198,6 +209,7 @@ final class PvpLobbyService
 
                 $this->expireInvitationIfDue($invitationId);
 
+                // Expiry was committed separately above, so it survives even though accepting then fails.
                 $roomId = DB::transaction(function () use ($user, $invitationId): string {
                     $invitation = PvpInvitation::query()->whereKey($invitationId)->lockForUpdate()->first();
                     if ($invitation === null) {
@@ -315,6 +327,9 @@ final class PvpLobbyService
     }
 
     /**
+     * Closes the whole room (for both members) and revokes realtime subscriptions. A room with a
+     * running battle cannot be left; the player must forfeit.
+     *
      * @return array{status:int, body:array<string, mixed>}
      */
     public function leaveRoom(User $user, string $roomId, ?string $idempotencyKey): array
@@ -402,6 +417,11 @@ final class PvpLobbyService
         );
     }
 
+    /**
+     * Shared decline/cancel path: settles the invitation and closes its room.
+     *
+     * @param  bool  $requireInvitee  true for decline (invitee only), false for cancel (inviter only)
+     */
     private function respondAndClose(
         User $user,
         string $invitationId,
@@ -505,6 +525,9 @@ final class PvpLobbyService
         });
     }
 
+    /**
+     * Caller must hold the invitation row lock.
+     */
     private function markExpiredLocked(PvpInvitation $invitation): void
     {
         $invitation->status = PvpInvitation::STATUS_EXPIRED;

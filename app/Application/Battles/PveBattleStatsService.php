@@ -8,6 +8,9 @@ use App\Domain\Battle\BattleRewardPolicy;
 use App\Domain\Battle\Models\PveBattle;
 use App\Models\User;
 
+/**
+ * Career PvE totals. Give-ups are counted separately and excluded from losses.
+ */
 final class PveBattleStatsService
 {
     /**

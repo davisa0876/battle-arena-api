@@ -16,6 +16,10 @@ use DomainException;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Str;
 
+/**
+ * Server-authoritative handling of the player's attack turn (move, basic strike or recover-skip).
+ * The client only names its action; the AI defense, all rolls and the counterattack are decided here.
+ */
 final class SubmitPveAttackService
 {
     public function __construct(
@@ -28,7 +32,18 @@ final class SubmitPveAttackService
     ) {}
 
     /**
+     * Applies one attack turn atomically: AI defense, exchange, AI counterattack commitment,
+     * persistence, XP on victory and the idempotency record.
+     *
+     * Exactly one of $moveId, $basicStrike or $recoverSkip must be given.
+     *
+     * The battle row is locked for the whole transaction. A repeated idempotency key with the same
+     * payload returns the stored events and reward (with the battle in its current state); a
+     * different payload is a conflict. $expectedVersion rejects actions based on stale state.
+     *
      * @return array{battle: PveBattle, events: list<array<string, mixed>>, reward: ?array}
+     *
+     * @throws PveBattleException
      */
     public function submit(
         User $user,
@@ -63,6 +78,8 @@ final class SubmitPveAttackService
                 throw PveBattleException::notFound();
             }
 
+            // Replay lookup precedes the phase/version checks: a retried request must succeed even though
+            // the first attempt already advanced the battle.
             $existing = BattleAction::query()
                 ->where('battle_id', $battle->id)
                 ->where('idempotency_key', $idempotencyKey)
@@ -88,6 +105,8 @@ final class SubmitPveAttackService
             }
 
             $state = $this->mapper->toDomain($battle);
+            // Resume the match RNG where the previous transition stopped. The stored hex seed is folded
+            // into an unsigned CRC32 because the generator takes an integer.
             $rng = SeededRandomSource::fromSeed(
                 (int) sprintf('%u', crc32((string) $battle->rng_seed)),
                 (int) $battle->rng_cursor,
@@ -142,6 +161,8 @@ final class SubmitPveAttackService
                 throw $this->mapDomain($e);
             }
 
+            // Commit the counterattack in this same transaction, so the player picks a defense against an
+            // intent that can no longer change. The cursor is re-read because AI draws happen outside the engine.
             $next = $transition->nextState;
             if ($next->phase === BattlePhase::AwaitingPlayerDefense) {
                 $intent = $this->ai->chooseAttack(
@@ -207,6 +228,10 @@ final class SubmitPveAttackService
         return null;
     }
 
+    /**
+     * Translates engine failures into API errors by inspecting the message text, so rewording a
+     * DomainException in the engine can change the error code clients receive.
+     */
     private function mapDomain(DomainException $e): PveBattleException
     {
         $message = $e->getMessage();

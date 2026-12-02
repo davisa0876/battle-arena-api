@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
 use Throwable;
 
+/**
+ * Readiness probe: PostgreSQL and Redis must both answer. Reports status only, never error details.
+ */
 class ReadyController extends Controller
 {
     public function __invoke(): JsonResponse

@@ -16,6 +16,9 @@ use Illuminate\Support\Str;
 
 /**
  * Shared terminal persistence for combat KO and non-combat endings (forfeit/timeout).
+ *
+ * Callers must hold the battle row lock inside a transaction. `rewards_processed` makes repeated
+ * finalization return the stored rewards.
  */
 final class PvpBattleTerminalService
 {

@@ -88,6 +88,10 @@ final readonly class PvpBattleState
         return $this->copy(host: $host, guest: $guest);
     }
 
+    /**
+     * Null arguments mean "keep the current value", so clearing needs explicit flags:
+     * $clearPending drops the committed attack and $withResult applies the winner/loser arguments.
+     */
     public function copy(
         ?PvpBattlePhase $phase = null,
         ?int $turnNumber = null,

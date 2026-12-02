@@ -14,6 +14,9 @@ enum PokeApiCacheStore: string
     case Redis = 'redis';
     case File = 'file';
 
+    /**
+     * Unknown or empty values fall back to Array, the choice that cannot fill a shared store.
+     */
     public static function fromConfig(?string $value): self
     {
         $normalized = strtolower(trim((string) $value));

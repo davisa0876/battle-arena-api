@@ -31,6 +31,13 @@ final class ProductionCatalogBootstrapService
     ) {}
 
     /**
+     * Imports the next slice of missing national-dex species. Callers repeat until `status` is
+     * `complete`; each call is bounded (1..40 species) to fit one Lambda invocation.
+     *
+     * Progress is derived from the creatures table, so reruns are safe. The checkpoint adds the
+     * species that must be skipped. If every species in a batch fails transiently, the provider
+     * exception propagates and the checkpoint is left unchanged.
+     *
      * @return array{
      *   status: 'continue'|'complete',
      *   total: int,
@@ -95,6 +102,7 @@ final class ProductionCatalogBootstrapService
         $batch = array_slice($missing, 0, $batchSize);
         $summary = $this->creatures->importSpeciesIds($batch, resolveEvolutions: false);
 
+        // Recount from the database rather than trusting the batch summary.
         $presentAfter = Creature::query()
             ->where('provider', 'pokeapi')
             ->whereNotNull('species_external_id')
@@ -145,6 +153,9 @@ final class ProductionCatalogBootstrapService
     }
 
     /**
+     * Imports learnsets for the next slice of creatures that have none. Requires the creature
+     * catalog; also ensures the type chart is seeded.
+     *
      * @return array{
      *   status: 'continue'|'complete',
      *   total_creatures: int,
@@ -182,6 +193,7 @@ final class ProductionCatalogBootstrapService
             ->distinct()
             ->count('creature_id');
 
+        // A creature counts as covered once it has any learnable move, in any version group.
         $covered = CreatureLearnableMove::query()
             ->whereIn('creature_id', $creatureIds)
             ->distinct()
@@ -288,6 +300,11 @@ final class ProductionCatalogBootstrapService
     }
 
     /**
+     * Read-only integrity report over the imported catalog.
+     *
+     * With $requireCompleteCatalog, permanently skipped species count as accounted for, but every
+     * imported creature must have a learnset (creatures skipped by the combat import still fail).
+     *
      * @return array{ok: bool, failures: list<string>, metrics: array<string, int>}
      */
     public function validate(bool $requireCompleteCatalog): array

@@ -31,6 +31,7 @@ trait PlayerProfileRules
      */
     protected function passwordRules(): array
     {
+        // 72 bytes is the bcrypt input limit.
         return ['string', 'max:72', Password::min(8)->letters()->numbers()];
     }
 

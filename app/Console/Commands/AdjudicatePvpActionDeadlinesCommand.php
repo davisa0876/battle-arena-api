@@ -6,6 +6,9 @@ use App\Application\Pvp\PvpActionDeadlineService;
 use App\Application\Pvp\PvpFeatureGate;
 use Illuminate\Console\Command;
 
+/**
+ * Scheduled sweep that ends overdue PvP battles. Succeeds as a no-op while disabled.
+ */
 final class AdjudicatePvpActionDeadlinesCommand extends Command
 {
     protected $signature = 'pvp:adjudicate-action-deadlines {--limit= : Max due battles to process}';

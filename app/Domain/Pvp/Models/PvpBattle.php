@@ -9,6 +9,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
+/**
+ * Authoritative persisted PvP match. `version` increments on every transition; the RNG seed and cursor
+ * stay server-side. Rules and reward amounts are snapshotted at creation.
+ */
 class PvpBattle extends Model
 {
     use HasUuids;

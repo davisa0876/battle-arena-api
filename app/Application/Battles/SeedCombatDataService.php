@@ -50,6 +50,7 @@ class SeedCombatDataService
     }
 
     /**
+     * Idempotent upsert of the type chart only; safe to run before every production combat batch.
      * Used by the live PokéAPI combat importer (type chart stays fixture-only Gen 9).
      */
     public function seedTypeChartOnly(): int
@@ -76,6 +77,7 @@ class SeedCombatDataService
                     'type_slug' => (string) $row['type_slug'],
                     'priority' => (int) ($row['priority'] ?? 0),
                     'version_group' => $this->rules->versionGroup(),
+                    // An empty allow-list marks every fixture move as supported.
                     'is_mvp_supported' => $supported === [] || in_array($row['slug'], $supported, true),
                 ],
             );

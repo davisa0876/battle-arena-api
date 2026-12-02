@@ -8,6 +8,9 @@ use App\Models\User;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Collection;
 
+/**
+ * Reads a trainer's collection (with evolution options attached) and manages the single active creature.
+ */
 class OwnedCreatureService
 {
     public function __construct(
