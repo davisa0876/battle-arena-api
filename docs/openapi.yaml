@@ -1762,7 +1762,7 @@ components:
       properties:
         rules_version:
           type: string
-          example: 3.0.0
+          example: 4.2.0
         features:
           type: object
           additionalProperties:
@@ -1801,10 +1801,22 @@ components:
           properties:
             max_upload_kb:
               type: integer
+              example: 2048
+              description: 'Product file size accepted by Laravel validation (KB).'
             max_dimension:
               type: integer
+              example: 1024
+            min_dimension:
+              type: integer
+              example: 32
             output_dimension:
               type: integer
+              example: 512
+            max_request_body_kb:
+              type: integer
+              nullable: true
+              example: 8
+              description: 'Optional edge/infrastructure multipart body ceiling (KB). Null when unset. Does not change WAF.'
             allowed_mime_types:
               type: array
               items:

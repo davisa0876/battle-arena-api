@@ -99,6 +99,9 @@ Globals:
         SESSION_DRIVER: redis
         PVP_REALTIME_DRIVER: lambda
         PROFILES_DISK: profiles
+        # Advertise CloudFront WAF SizeRestrictions_BODY (~8 KB) to clients via /api/game/rules.
+        # Does not modify WAF; clients compress avatars before upload.
+        AVATAR_MAX_REQUEST_BODY_KB: '8'
         MAIL_MAILER: resend
         GAME_FEATURE_PVP: 'false'
         PVP_TURN_TIMEOUT_ENABLED: 'false'

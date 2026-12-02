@@ -40,6 +40,8 @@ class GameRulesContentTest extends TestCase
             ->assertJsonPath('data.starters.creature_slugs', ['bulbasaur', 'charmander', 'squirtle', 'pikachu', 'eevee'])
             ->assertJsonPath('data.avatar.max_upload_kb', 2048)
             ->assertJsonPath('data.avatar.max_dimension', 1024)
-            ->assertJsonPath('data.avatar.output_dimension', 512);
+            ->assertJsonPath('data.avatar.min_dimension', 32)
+            ->assertJsonPath('data.avatar.output_dimension', 512)
+            ->assertJsonPath('data.avatar.max_request_body_kb', null);
     }
 }

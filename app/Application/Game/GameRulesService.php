@@ -98,9 +98,23 @@ class GameRulesService
             'avatar' => [
                 'max_upload_kb' => (int) $this->config->get('game.avatar.max_upload_kb'),
                 'max_dimension' => (int) $this->config->get('game.avatar.max_dimension'),
+                'min_dimension' => (int) $this->config->get('game.avatar.min_dimension', 32),
                 'output_dimension' => (int) $this->config->get('game.avatar.output_dimension'),
+                // Null when no edge body ceiling is configured (local Compose).
+                'max_request_body_kb' => $this->nullablePositiveInt($this->config->get('game.avatar.max_request_body_kb')),
                 'allowed_mime_types' => array_values((array) $this->config->get('game.avatar.allowed_mime_types', [])),
             ],
         ];
+    }
+
+    private function nullablePositiveInt(mixed $value): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $int = (int) $value;
+
+        return $int > 0 ? $int : null;
     }
 }

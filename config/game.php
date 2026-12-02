@@ -14,7 +14,7 @@ return [
     |
     */
 
-    'rules_version' => '4.1.0',
+    'rules_version' => '4.2.0',
 
     /*
     |--------------------------------------------------------------------------
@@ -213,10 +213,21 @@ return [
 
     'avatar' => [
         'disk' => env('PROFILES_DISK', 'profiles_local'),
-        'max_upload_kb' => 2048,
-        'max_dimension' => 1024,
-        'min_dimension' => 32,
-        'output_dimension' => 512,
+        // Product file size accepted by Laravel validation (KB). Independent of edge/WAF limits.
+        'max_upload_kb' => (int) env('AVATAR_MAX_UPLOAD_KB', 2048),
+        'max_dimension' => (int) env('AVATAR_MAX_DIMENSION', 1024),
+        'min_dimension' => (int) env('AVATAR_MIN_DIMENSION', 32),
+        'output_dimension' => (int) env('AVATAR_OUTPUT_DIMENSION', 512),
+        /*
+         | Optional edge / infrastructure request-body ceiling in KB (entire multipart request).
+         | Null locally (Compose gateway allows ~10 MiB). Production CloudFront WAF
+         | AWSManagedRulesCommonRuleSet SizeRestrictions_BODY is ~8 KB — set
+         | AVATAR_MAX_REQUEST_BODY_KB=8 there so clients compress before upload.
+         | This does NOT change WAF; it only publishes the limit to clients via /api/game/rules.
+         */
+        'max_request_body_kb' => env('AVATAR_MAX_REQUEST_BODY_KB') !== null && env('AVATAR_MAX_REQUEST_BODY_KB') !== ''
+            ? (int) env('AVATAR_MAX_REQUEST_BODY_KB')
+            : null,
         'allowed_extensions' => ['jpg', 'jpeg', 'png', 'webp'],
         'allowed_mime_types' => ['image/jpeg', 'image/png', 'image/webp'],
     ],
