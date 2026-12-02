@@ -51,20 +51,23 @@ final class CreatureImportService
 
     /**
      * @param  list<int>  $speciesExternalIds
-     * @return array{imported: int, updated: int, skipped: int, failed: int, errors: list<string>}
+     * @return array{imported: int, updated: int, skipped: int, failed: int, errors: list<string>, permanent_skip_ids: list<int>}
      */
     public function importSpeciesIds(array $speciesExternalIds, bool $resolveEvolutions = true): array
     {
         $ids = array_values(array_unique(array_map('intval', $speciesExternalIds)));
 
+        $permanentFailureIds = [];
+
         try {
-            $payloads = $this->provider->fetchBySpeciesExternalIds($ids);
+            $payloads = $this->provider->fetchBySpeciesExternalIds($ids, $permanentFailureIds);
         } catch (CreatureProviderException $exception) {
             $this->logProviderFailure($exception);
             throw $exception;
         }
 
-        $summary = $this->persistPayloads($ids, $payloads, 'speciesExternalId');
+        $summary = $this->persistPayloads($ids, $payloads, 'speciesExternalId', $permanentFailureIds);
+        $summary['permanent_skip_ids'] = array_values(array_unique($permanentFailureIds));
 
         if ($resolveEvolutions) {
             $this->resolveEvolutionLinks();
@@ -128,9 +131,10 @@ final class CreatureImportService
     /**
      * @param  list<int>  $requestedIds
      * @param  list<ExternalCreatureData>  $payloads
+     * @param  list<int>  $permanentSkipIds  Receives requested ids that can never be persisted.
      * @return array{imported: int, updated: int, skipped: int, failed: int, errors: list<string>}
      */
-    private function persistPayloads(array $requestedIds, array $payloads, string $keyedBy): array
+    private function persistPayloads(array $requestedIds, array $payloads, string $keyedBy, array &$permanentSkipIds = []): array
     {
         $summary = [
             'imported' => 0,
@@ -164,6 +168,7 @@ final class CreatureImportService
                 $result = $this->persist($payload);
                 $summary[$result]++;
             } catch (IncompleteCreatureDataException $exception) {
+                $permanentSkipIds[] = (int) $requestedId;
                 $summary['skipped']++;
                 $summary['errors'][] = $exception->getMessage();
             } catch (\Throwable $exception) {

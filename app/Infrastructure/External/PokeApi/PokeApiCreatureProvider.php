@@ -56,12 +56,14 @@ final class PokeApiCreatureProvider implements CreatureCatalogProvider
 
     /**
      * @param  list<int>  $speciesExternalIds
+     * @param  list<int>  $permanentFailureIds  Receives species ids that can never be fetched.
      * @return list<ExternalCreatureData>
      */
-    public function fetchBySpeciesExternalIds(array $speciesExternalIds): array
+    public function fetchBySpeciesExternalIds(array $speciesExternalIds, array &$permanentFailureIds = []): array
     {
         $results = [];
         $errors = [];
+        $transientFailure = false;
 
         foreach ($speciesExternalIds as $speciesExternalId) {
             try {
@@ -69,6 +71,7 @@ final class PokeApiCreatureProvider implements CreatureCatalogProvider
                 $pokemonId = $this->defaultPokemonIdFromSpecies($speciesPayload);
                 if ($pokemonId === null) {
                     $errors[] = "Species {$speciesExternalId} has no default pokemon variety.";
+                    $permanentFailureIds[] = (int) $speciesExternalId;
                     continue;
                 }
 
@@ -76,10 +79,17 @@ final class PokeApiCreatureProvider implements CreatureCatalogProvider
                 $results[] = $this->mapper->map($payload, $speciesPayload);
             } catch (CreatureProviderException $exception) {
                 $errors[] = $exception->getMessage();
+                if ($exception->isPermanent()) {
+                    $permanentFailureIds[] = (int) $speciesExternalId;
+                } else {
+                    $transientFailure = true;
+                }
             }
         }
 
-        if ($results === [] && $errors !== []) {
+        // Nothing usable and something worth retrying: fail the batch. A batch made only of
+        // permanent failures returns normally so the caller can record them and move on.
+        if ($results === [] && $transientFailure) {
             throw new CreatureProviderException(
                 'PokéAPI species import failed for all requested IDs: '.implode(' | ', $errors)
             );

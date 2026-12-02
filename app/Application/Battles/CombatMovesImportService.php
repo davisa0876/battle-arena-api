@@ -142,10 +142,7 @@ final class CombatMovesImportService
 
     private function isPermanentProviderFailure(CreatureProviderException $exception): bool
     {
-        $message = $exception->getMessage();
-
-        return str_contains($message, 'HTTP 404')
-            || str_contains($message, 'HTTP 410');
+        return $exception->isPermanent();
     }
 
     /**

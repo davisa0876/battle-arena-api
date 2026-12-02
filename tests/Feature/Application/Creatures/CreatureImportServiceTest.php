@@ -585,7 +585,7 @@ class CreatureImportServiceTest extends TestCase
     {
         $this->provider->shouldReceive('fetchBySpeciesExternalIds')
             ->once()
-            ->with([1])
+            ->with([1], [])
             ->andReturn([
                 $this->dto(1, [
                     'speciesExternalId' => 1,
