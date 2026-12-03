@@ -18,7 +18,7 @@ use Throwable;
 
 /**
  * Imports combat moves + per-creature learnsets from PokéAPI for the pinned version group.
- * Type chart remains fixture-seeded (Gen 9). Live battles never call PokéAPI.
+ * Type chart remains fixture-seeded (Gen 9) and sealed once written. Live battles never call PokéAPI.
  */
 final class CombatMovesImportService
 {

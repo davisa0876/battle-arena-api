@@ -2,6 +2,7 @@
 
 namespace Tests\Postgres;
 
+use App\Application\Battles\SeedCombatDataService;
 use App\Application\GameRules\ActiveRulesetReader;
 use App\Application\GameRules\BaselineRulesetSeeder;
 use App\Application\GameRules\Enums\BaselineSeedStatus;
@@ -13,6 +14,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AssertsRulesetParity;
+use Tests\Support\BuildsPrePinMatches;
 use Tests\TestCase;
 
 /**
@@ -26,8 +28,11 @@ use Tests\TestCase;
 class GameRulesetPostgresTest extends TestCase
 {
     use AssertsRulesetParity;
+    use BuildsPrePinMatches;
 
     private const MIGRATION = '2026_12_03_200000_create_game_ruleset_tables.php';
+
+    private const PIN_COLUMNS = ['game_ruleset_id', 'reward_snapshot', 'type_chart_version'];
 
     private ?string $schema = null;
 
@@ -101,7 +106,9 @@ class GameRulesetPostgresTest extends TestCase
         }
         $rows = fn (): array => [
             DB::table('player_progress')->orderBy('user_id')->get()->toJson(),
-            DB::table('pve_battles')->orderBy('id')->get()->toJson(),
+            DB::table('pve_battles')->orderBy('id')->get()
+                ->map(static fn (object $row): array => array_diff_key((array) $row, array_flip(self::PIN_COLUMNS)))
+                ->toJson(),
         ];
         $before = $rows();
 
@@ -110,8 +117,49 @@ class GameRulesetPostgresTest extends TestCase
         $this->artisan('migrate', ['--force' => true])->assertSuccessful();
         app(BaselineRulesetSeeder::class)->seed();
 
+        // Later migrations add match pin columns; every value that existed before must be untouched.
         $this->assertSame($before, $rows());
         $this->assertSame(1, DB::table('game_rulesets')->count());
+    }
+
+    public function test_postgres_pins_active_matches_without_rewriting_them(): void
+    {
+        $this->migrateBeforePins();
+        $this->insertChartCell('pve-0.1');
+        $ids = $this->insertMatches();
+        $before = $this->matchData();
+
+        $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+
+        $this->assertSame($before, $this->matchData());
+        $this->assertLegacyPins($ids);
+    }
+
+    public function test_postgres_seals_type_charts_and_the_importer_accepts_a_sealed_one(): void
+    {
+        $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+        $rows = app(SeedCombatDataService::class)->seedTypeChartOnly();
+
+        // Decimals come back as strings here; the checksum must still match.
+        $this->assertSame($rows, app(SeedCombatDataService::class)->seedTypeChartOnly());
+        $this->assertSame($rows, DB::table('type_effectiveness')->count());
+
+        $cell = fn () => DB::table('type_effectiveness')->where(['attacking_type_slug' => 'fire', 'defending_type_slug' => 'grass']);
+        $this->assertThrows(fn () => $cell()->update(['multiplier' => 1]), QueryException::class);
+        $this->assertThrows(fn () => $cell()->update(['ruleset' => 'elsewhere']), QueryException::class);
+        $this->assertThrows(fn () => $cell()->delete(), QueryException::class);
+        foreach (['pve-0.2', 'neutral'] as $chart) {
+            $this->assertThrows(fn () => DB::table('type_effectiveness')->insert(
+                ['ruleset' => $chart, 'attacking_type_slug' => 'x', 'defending_type_slug' => 'y', 'multiplier' => 1],
+            ), QueryException::class);
+        }
+        $this->assertThrows(fn () => DB::table('type_chart_versions')->update(['row_count' => 0]), QueryException::class);
+        $this->assertThrows(fn () => DB::table('type_chart_versions')->delete(), QueryException::class);
+        $this->assertThrows(fn () => DB::unprepared('TRUNCATE type_effectiveness'), QueryException::class);
+        $this->assertThrows(fn () => DB::unprepared('TRUNCATE type_chart_versions CASCADE'), QueryException::class);
+
+        $this->artisan('migrate:rollback', ['--force' => true, '--step' => 1])->assertSuccessful();
+        $this->assertSame(1, $cell()->update(['multiplier' => 1]));
     }
 
     public function test_postgres_guards_published_rulesets_and_the_active_pointer(): void

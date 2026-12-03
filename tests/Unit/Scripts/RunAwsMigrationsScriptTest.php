@@ -240,12 +240,16 @@ BASH;
         ];
         $probe = $this->toBashPath(dirname(__DIR__, 3).DIRECTORY_SEPARATOR.'scripts'.DIRECTORY_SEPARATOR.'run-aws-migrations.sh');
         foreach ($candidates as $candidate) {
+            // Absolute candidates exist only on Windows; probing them elsewhere raises a spawn warning.
+            if (str_contains($candidate, '\\') && ! is_file($candidate)) {
+                continue;
+            }
             $descriptors = [
                 0 => ['pipe', 'r'],
                 1 => ['pipe', 'w'],
                 2 => ['pipe', 'w'],
             ];
-            $proc = @proc_open([$candidate, '-lc', 'test -f '.$this->bashSingleQuote($probe).' && echo ok'], $descriptors, $pipes);
+            $proc = proc_open([$candidate, '-lc', 'test -f '.$this->bashSingleQuote($probe).' && echo ok'], $descriptors, $pipes);
             if (! is_resource($proc)) {
                 continue;
             }

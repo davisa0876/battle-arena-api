@@ -65,13 +65,14 @@ class IsMissingMigrationTableScriptTest extends TestCase
     private function runClassifier(string $script, string $inputPath): array
     {
         $stderrFile = sys_get_temp_dir().DIRECTORY_SEPARATOR.'ba-missing-mig-stderr-'.bin2hex(random_bytes(4)).'.txt';
-        @unlink($stderrFile);
         $command = escapeshellarg(PHP_BINARY).' '.escapeshellarg($script).' '.escapeshellarg($inputPath);
         $stdout = [];
         exec($command.' 2>'.escapeshellarg($stderrFile), $stdout, $code);
 
         $stderr = is_file($stderrFile) ? (string) file_get_contents($stderrFile) : '';
-        @unlink($stderrFile);
+        if (is_file($stderrFile)) {
+            unlink($stderrFile);
+        }
 
         return [$code, implode("\n", $stdout), $stderr];
     }

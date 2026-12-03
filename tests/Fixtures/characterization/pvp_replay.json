@@ -1,0 +1,608 @@
+{
+    "events": [
+        {
+            "actor": null,
+            "payload": [],
+            "sequence": 1,
+            "target": null,
+            "type": "battle_started"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "committed": true,
+                "damage_class": "special",
+                "is_basic_strike": false,
+                "move_name": "Ember",
+                "move_slot": 0,
+                "move_slug": "ember",
+                "turn": 1,
+                "type_slug": "fire"
+            },
+            "sequence": 2,
+            "target": "opponent",
+            "type": "attack_started"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "move_slug": "ember",
+                "pp_after": 24,
+                "pp_before": 25,
+                "pp_spent": 1,
+                "stamina_after": 85,
+                "stamina_before": 100,
+                "stamina_spent": 15
+            },
+            "sequence": 3,
+            "target": "player",
+            "type": "resources_spent"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 24,
+                "before": 25,
+                "move_slug": "ember"
+            },
+            "sequence": 4,
+            "target": "player",
+            "type": "pp_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 85,
+                "before": 100,
+                "reason": "attack_cost"
+            },
+            "sequence": 5,
+            "target": "player",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "defense": "block",
+                "stamina_cost": 10
+            },
+            "sequence": 6,
+            "target": "player",
+            "type": "defense_selected"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 90,
+                "before": 100,
+                "reason": "defense_cost"
+            },
+            "sequence": 7,
+            "target": "opponent",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "damage_after_block": 7,
+                "damage_before_block": 15,
+                "defense_multiplier": 0.5,
+                "move_slug": "ember"
+            },
+            "sequence": 8,
+            "target": "player",
+            "type": "damage_blocked"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "base_damage": 5,
+                "damage": 7,
+                "defense": "block",
+                "defense_multiplier": 0.5,
+                "hp_after": 12,
+                "hp_before": 19,
+                "is_immune": false,
+                "minimum_applied": false,
+                "modified_damage": 15,
+                "move_slug": "ember",
+                "random_factor": 1,
+                "stab": 1.5,
+                "type_multiplier": 2
+            },
+            "sequence": 9,
+            "target": "opponent",
+            "type": "damage_applied"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 12,
+                "before": 19,
+                "max": 19,
+                "reason": "damage"
+            },
+            "sequence": 10,
+            "target": "opponent",
+            "type": "hp_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "committed": true,
+                "damage_class": "physical",
+                "is_basic_strike": false,
+                "move_name": "Vine Whip",
+                "move_slot": 0,
+                "move_slug": "vine-whip",
+                "turn": 2,
+                "type_slug": "grass"
+            },
+            "sequence": 11,
+            "target": "player",
+            "type": "attack_started"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "move_slug": "vine-whip",
+                "pp_after": 24,
+                "pp_before": 25,
+                "pp_spent": 1,
+                "stamina_after": 72,
+                "stamina_before": 90,
+                "stamina_spent": 18
+            },
+            "sequence": 12,
+            "target": "opponent",
+            "type": "resources_spent"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 24,
+                "before": 25,
+                "move_slug": "vine-whip"
+            },
+            "sequence": 13,
+            "target": "opponent",
+            "type": "pp_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 72,
+                "before": 90,
+                "reason": "attack_cost"
+            },
+            "sequence": 14,
+            "target": "opponent",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "defense": "endure",
+                "stamina_cost": 0
+            },
+            "sequence": 15,
+            "target": "opponent",
+            "type": "defense_selected"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "base_damage": 6,
+                "damage": 4,
+                "defense": "endure",
+                "defense_multiplier": 1,
+                "hp_after": 15,
+                "hp_before": 19,
+                "is_immune": false,
+                "minimum_applied": false,
+                "modified_damage": 4,
+                "move_slug": "vine-whip",
+                "random_factor": 1,
+                "stab": 1.5,
+                "type_multiplier": 0.5
+            },
+            "sequence": 16,
+            "target": "player",
+            "type": "damage_applied"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 15,
+                "before": 19,
+                "max": 19,
+                "reason": "damage"
+            },
+            "sequence": 17,
+            "target": "player",
+            "type": "hp_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "committed": true,
+                "damage_class": "special",
+                "is_basic_strike": false,
+                "move_name": "Ember",
+                "move_slot": 0,
+                "move_slug": "ember",
+                "turn": 3,
+                "type_slug": "fire"
+            },
+            "sequence": 18,
+            "target": "opponent",
+            "type": "attack_started"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "move_slug": "ember",
+                "pp_after": 23,
+                "pp_before": 24,
+                "pp_spent": 1,
+                "stamina_after": 70,
+                "stamina_before": 85,
+                "stamina_spent": 15
+            },
+            "sequence": 19,
+            "target": "player",
+            "type": "resources_spent"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 23,
+                "before": 24,
+                "move_slug": "ember"
+            },
+            "sequence": 20,
+            "target": "player",
+            "type": "pp_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 70,
+                "before": 85,
+                "reason": "attack_cost"
+            },
+            "sequence": 21,
+            "target": "player",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "defense": "dodge",
+                "stamina_cost": 20
+            },
+            "sequence": 22,
+            "target": "player",
+            "type": "defense_selected"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 52,
+                "before": 72,
+                "reason": "defense_cost"
+            },
+            "sequence": 23,
+            "target": "opponent",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "damage": 0,
+                "dodge_chance": 0.6,
+                "move_slug": "ember"
+            },
+            "sequence": 24,
+            "target": "player",
+            "type": "defense_dodged"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "committed": true,
+                "damage_class": "physical",
+                "is_basic_strike": false,
+                "move_name": "Vine Whip",
+                "move_slot": 0,
+                "move_slug": "vine-whip",
+                "turn": 4,
+                "type_slug": "grass"
+            },
+            "sequence": 25,
+            "target": "player",
+            "type": "attack_started"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "move_slug": "vine-whip",
+                "pp_after": 23,
+                "pp_before": 24,
+                "pp_spent": 1,
+                "stamina_after": 34,
+                "stamina_before": 52,
+                "stamina_spent": 18
+            },
+            "sequence": 26,
+            "target": "opponent",
+            "type": "resources_spent"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 23,
+                "before": 24,
+                "move_slug": "vine-whip"
+            },
+            "sequence": 27,
+            "target": "opponent",
+            "type": "pp_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 34,
+                "before": 52,
+                "reason": "attack_cost"
+            },
+            "sequence": 28,
+            "target": "opponent",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "defense": "block",
+                "stamina_cost": 10
+            },
+            "sequence": 29,
+            "target": "opponent",
+            "type": "defense_selected"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 60,
+                "before": 70,
+                "reason": "defense_cost"
+            },
+            "sequence": 30,
+            "target": "player",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "damage_after_block": 2,
+                "damage_before_block": 4,
+                "defense_multiplier": 0.5,
+                "move_slug": "vine-whip"
+            },
+            "sequence": 31,
+            "target": "opponent",
+            "type": "damage_blocked"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "base_damage": 6,
+                "damage": 2,
+                "defense": "block",
+                "defense_multiplier": 0.5,
+                "hp_after": 13,
+                "hp_before": 15,
+                "is_immune": false,
+                "minimum_applied": false,
+                "modified_damage": 4,
+                "move_slug": "vine-whip",
+                "random_factor": 1,
+                "stab": 1.5,
+                "type_multiplier": 0.5
+            },
+            "sequence": 32,
+            "target": "player",
+            "type": "damage_applied"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 13,
+                "before": 15,
+                "max": 19,
+                "reason": "damage"
+            },
+            "sequence": 33,
+            "target": "player",
+            "type": "hp_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "committed": true,
+                "damage_class": "special",
+                "is_basic_strike": false,
+                "move_name": "Ember",
+                "move_slot": 0,
+                "move_slug": "ember",
+                "turn": 5,
+                "type_slug": "fire"
+            },
+            "sequence": 34,
+            "target": "opponent",
+            "type": "attack_started"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "move_slug": "ember",
+                "pp_after": 22,
+                "pp_before": 23,
+                "pp_spent": 1,
+                "stamina_after": 45,
+                "stamina_before": 60,
+                "stamina_spent": 15
+            },
+            "sequence": 35,
+            "target": "player",
+            "type": "resources_spent"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 22,
+                "before": 23,
+                "move_slug": "ember"
+            },
+            "sequence": 36,
+            "target": "player",
+            "type": "pp_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 45,
+                "before": 60,
+                "reason": "attack_cost"
+            },
+            "sequence": 37,
+            "target": "player",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "defense": "endure",
+                "stamina_cost": 0
+            },
+            "sequence": 38,
+            "target": "player",
+            "type": "defense_selected"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "base_damage": 5,
+                "damage": 12,
+                "defense": "endure",
+                "defense_multiplier": 1,
+                "hp_after": 0,
+                "hp_before": 12,
+                "is_immune": false,
+                "minimum_applied": false,
+                "modified_damage": 15,
+                "move_slug": "ember",
+                "random_factor": 1,
+                "stab": 1.5,
+                "type_multiplier": 2
+            },
+            "sequence": 39,
+            "target": "opponent",
+            "type": "damage_applied"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 0,
+                "before": 12,
+                "max": 19,
+                "reason": "damage"
+            },
+            "sequence": 40,
+            "target": "opponent",
+            "type": "hp_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "name": "Bulbasaur",
+                "slug": "bulbasaur"
+            },
+            "sequence": 41,
+            "target": "player",
+            "type": "combatant_fainted"
+        },
+        {
+            "actor": null,
+            "payload": {
+                "end_reason": "combat",
+                "turn": 5
+            },
+            "sequence": 42,
+            "target": null,
+            "type": "battle_finished"
+        }
+    ],
+    "guest_xp": [
+        10
+    ],
+    "host_xp": [
+        20
+    ],
+    "reward_snapshot": {
+        "loss": 10,
+        "win": 20
+    },
+    "rng_cursor": 2,
+    "rules_snapshot": {
+        "basic_strike": {
+            "accuracy": 100,
+            "damage_class": "physical",
+            "name": "Basic Strike",
+            "power": 20,
+            "pp_max": 0,
+            "priority": 0,
+            "slug": "basic_strike",
+            "stamina_cost": 0,
+            "type_slug": "normal"
+        },
+        "defense": {
+            "block": {
+                "damage_multiplier": 0.5,
+                "stamina_cost": 10
+            },
+            "dodge": {
+                "damage_multiplier": 1,
+                "dodge_chance": 0.6,
+                "stamina_cost": 20
+            },
+            "endure": {
+                "damage_multiplier": 1,
+                "stamina_cost": 0
+            },
+            "heal": {
+                "damage_multiplier": 1,
+                "hp_recover": 20,
+                "stamina_cost": 25
+            },
+            "recover": {
+                "damage_multiplier": 1,
+                "stamina_cost": 0,
+                "stamina_recover": 15
+            }
+        },
+        "random_damage_max": 1,
+        "random_damage_min": 1,
+        "rules_version": "pve-0.2",
+        "stab": 1.5,
+        "stamina_cost": {
+            "base": 3,
+            "max": 35,
+            "min": 10,
+            "per_step": 3,
+            "power_step": 10
+        },
+        "stamina_max": 100
+    },
+    "winner": "host"
+}

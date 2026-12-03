@@ -1,0 +1,526 @@
+{
+    "events": [
+        {
+            "actor": null,
+            "payload": {
+                "difficulty": "easy",
+                "rules_version": "pve-0.2"
+            },
+            "sequence": 1,
+            "target": null,
+            "type": "battle_started"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "damage_class": "special",
+                "is_basic_strike": false,
+                "move_name": "Ember",
+                "move_slot": 0,
+                "move_slug": "ember",
+                "round": 1,
+                "type_slug": "fire"
+            },
+            "sequence": 2,
+            "target": "opponent",
+            "type": "attack_started"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "move_slug": "ember",
+                "pp_after": 24,
+                "pp_before": 25,
+                "pp_spent": 1,
+                "stamina_after": 85,
+                "stamina_before": 100,
+                "stamina_spent": 15
+            },
+            "sequence": 3,
+            "target": "player",
+            "type": "resources_spent"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 24,
+                "before": 25,
+                "move_slug": "ember"
+            },
+            "sequence": 4,
+            "target": "player",
+            "type": "pp_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 85,
+                "before": 100,
+                "reason": "attack_cost"
+            },
+            "sequence": 5,
+            "target": "player",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "defense": "recover",
+                "stamina_cost": 0
+            },
+            "sequence": 6,
+            "target": "player",
+            "type": "defense_selected"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 100,
+                "amount": 0,
+                "before": 100
+            },
+            "sequence": 7,
+            "target": "opponent",
+            "type": "stamina_recovered"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "base_damage": 5,
+                "damage": 3,
+                "defense": "recover",
+                "defense_multiplier": 1,
+                "hp_after": 16,
+                "hp_before": 19,
+                "is_immune": false,
+                "minimum_applied": false,
+                "modified_damage": 3,
+                "move_slug": "ember",
+                "random_factor": 1,
+                "stab": 1.5,
+                "type_multiplier": 0.5
+            },
+            "sequence": 8,
+            "target": "opponent",
+            "type": "damage_applied"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 16,
+                "before": 19,
+                "max": 19,
+                "reason": "damage"
+            },
+            "sequence": 9,
+            "target": "opponent",
+            "type": "hp_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "damage_class": "special",
+                "is_basic_strike": false,
+                "move_name": "Bubble",
+                "move_slot": 1,
+                "move_slug": "bubble",
+                "round": 1,
+                "type_slug": "water"
+            },
+            "sequence": 10,
+            "target": "player",
+            "type": "attack_started"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "move_slug": "bubble",
+                "pp_after": 29,
+                "pp_before": 30,
+                "pp_spent": 1,
+                "stamina_after": 85,
+                "stamina_before": 100,
+                "stamina_spent": 15
+            },
+            "sequence": 11,
+            "target": "opponent",
+            "type": "resources_spent"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 29,
+                "before": 30,
+                "move_slug": "bubble"
+            },
+            "sequence": 12,
+            "target": "opponent",
+            "type": "pp_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 85,
+                "before": 100,
+                "reason": "attack_cost"
+            },
+            "sequence": 13,
+            "target": "opponent",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "defense": "dodge",
+                "stamina_cost": 20
+            },
+            "sequence": 14,
+            "target": "opponent",
+            "type": "defense_selected"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 65,
+                "before": 85,
+                "reason": "defense_cost"
+            },
+            "sequence": 15,
+            "target": "player",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "base_damage": 5,
+                "damage": 15,
+                "defense": "dodge",
+                "defense_multiplier": 1,
+                "hp_after": 4,
+                "hp_before": 19,
+                "is_immune": false,
+                "minimum_applied": false,
+                "modified_damage": 15,
+                "move_slug": "bubble",
+                "random_factor": 1,
+                "stab": 1.5,
+                "type_multiplier": 2
+            },
+            "sequence": 16,
+            "target": "player",
+            "type": "damage_applied"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 4,
+                "before": 19,
+                "max": 19,
+                "reason": "damage"
+            },
+            "sequence": 17,
+            "target": "player",
+            "type": "hp_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "damage_class": "special",
+                "is_basic_strike": false,
+                "move_name": "Ember",
+                "move_slot": 0,
+                "move_slug": "ember",
+                "round": 2,
+                "type_slug": "fire"
+            },
+            "sequence": 18,
+            "target": "opponent",
+            "type": "attack_started"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "move_slug": "ember",
+                "pp_after": 23,
+                "pp_before": 24,
+                "pp_spent": 1,
+                "stamina_after": 50,
+                "stamina_before": 65,
+                "stamina_spent": 15
+            },
+            "sequence": 19,
+            "target": "player",
+            "type": "resources_spent"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 23,
+                "before": 24,
+                "move_slug": "ember"
+            },
+            "sequence": 20,
+            "target": "player",
+            "type": "pp_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 50,
+                "before": 65,
+                "reason": "attack_cost"
+            },
+            "sequence": 21,
+            "target": "player",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "defense": "dodge",
+                "stamina_cost": 20
+            },
+            "sequence": 22,
+            "target": "player",
+            "type": "defense_selected"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 65,
+                "before": 85,
+                "reason": "defense_cost"
+            },
+            "sequence": 23,
+            "target": "opponent",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "base_damage": 5,
+                "damage": 3,
+                "defense": "dodge",
+                "defense_multiplier": 1,
+                "hp_after": 13,
+                "hp_before": 16,
+                "is_immune": false,
+                "minimum_applied": false,
+                "modified_damage": 3,
+                "move_slug": "ember",
+                "random_factor": 1,
+                "stab": 1.5,
+                "type_multiplier": 0.5
+            },
+            "sequence": 24,
+            "target": "opponent",
+            "type": "damage_applied"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 13,
+                "before": 16,
+                "max": 19,
+                "reason": "damage"
+            },
+            "sequence": 25,
+            "target": "opponent",
+            "type": "hp_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "damage_class": "special",
+                "is_basic_strike": false,
+                "move_name": "Water Gun",
+                "move_slot": 0,
+                "move_slug": "water-gun",
+                "round": 2,
+                "type_slug": "water"
+            },
+            "sequence": 26,
+            "target": "player",
+            "type": "attack_started"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "move_slug": "water-gun",
+                "pp_after": 24,
+                "pp_before": 25,
+                "pp_spent": 1,
+                "stamina_after": 50,
+                "stamina_before": 65,
+                "stamina_spent": 15
+            },
+            "sequence": 27,
+            "target": "opponent",
+            "type": "resources_spent"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 24,
+                "before": 25,
+                "move_slug": "water-gun"
+            },
+            "sequence": 28,
+            "target": "opponent",
+            "type": "pp_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "after": 50,
+                "before": 65,
+                "reason": "attack_cost"
+            },
+            "sequence": 29,
+            "target": "opponent",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "defense": "recover",
+                "stamina_cost": 0
+            },
+            "sequence": 30,
+            "target": "opponent",
+            "type": "defense_selected"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 65,
+                "amount": 15,
+                "before": 50
+            },
+            "sequence": 31,
+            "target": "player",
+            "type": "stamina_recovered"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 65,
+                "before": 50,
+                "reason": "recover"
+            },
+            "sequence": 32,
+            "target": "player",
+            "type": "stamina_changed"
+        },
+        {
+            "actor": "opponent",
+            "payload": {
+                "base_damage": 5,
+                "damage": 4,
+                "defense": "recover",
+                "defense_multiplier": 1,
+                "hp_after": 0,
+                "hp_before": 4,
+                "is_immune": false,
+                "minimum_applied": false,
+                "modified_damage": 15,
+                "move_slug": "water-gun",
+                "random_factor": 1,
+                "stab": 1.5,
+                "type_multiplier": 2
+            },
+            "sequence": 33,
+            "target": "player",
+            "type": "damage_applied"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "after": 0,
+                "before": 4,
+                "max": 19,
+                "reason": "damage"
+            },
+            "sequence": 34,
+            "target": "player",
+            "type": "hp_changed"
+        },
+        {
+            "actor": "player",
+            "payload": {
+                "name": "Charmander",
+                "slug": "charmander"
+            },
+            "sequence": 35,
+            "target": "opponent",
+            "type": "combatant_fainted"
+        },
+        {
+            "actor": null,
+            "payload": {
+                "outcome": "loss",
+                "round": 2,
+                "winner": "opponent"
+            },
+            "sequence": 36,
+            "target": null,
+            "type": "battle_finished"
+        }
+    ],
+    "outcome": "loss",
+    "rng_cursor": 6,
+    "rules_snapshot": {
+        "basic_strike": {
+            "accuracy": 100,
+            "damage_class": "physical",
+            "name": "Basic Strike",
+            "power": 20,
+            "priority": 0,
+            "slug": "basic_strike",
+            "stamina_cost": 0,
+            "type_slug": "normal"
+        },
+        "defense": {
+            "block": {
+                "damage_multiplier": 0.5,
+                "stamina_cost": 10
+            },
+            "dodge": {
+                "damage_multiplier": 1,
+                "dodge_chance": 0.6,
+                "stamina_cost": 20
+            },
+            "endure": {
+                "damage_multiplier": 1,
+                "stamina_cost": 0
+            },
+            "heal": {
+                "damage_multiplier": 1,
+                "hp_recover": 20,
+                "stamina_cost": 25
+            },
+            "recover": {
+                "damage_multiplier": 1,
+                "stamina_cost": 0,
+                "stamina_recover": 15
+            }
+        },
+        "random_damage_max": 1,
+        "random_damage_min": 1,
+        "rules_version": "pve-0.2",
+        "stab": 1.5,
+        "stamina_cost": {
+            "base": 3,
+            "max": 35,
+            "min": 10,
+            "per_step": 3,
+            "power_step": 10
+        },
+        "stamina_max": 100
+    },
+    "trainer_levels_gained": 0,
+    "xp_awarded": 5,
+    "xp_events": [
+        5
+    ]
+}

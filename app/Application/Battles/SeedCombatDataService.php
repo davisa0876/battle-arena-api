@@ -4,7 +4,9 @@ namespace App\Application\Battles;
 
 use App\Domain\Battle\Models\CreatureLearnableMove;
 use App\Domain\Battle\Models\Move;
+use App\Domain\Battle\Models\TypeChartVersion;
 use App\Domain\Battle\Models\TypeEffectiveness;
+use App\Domain\Battle\TypeChartChecksum;
 use App\Domain\Creatures\Models\Creature;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Facades\File;
@@ -13,7 +15,7 @@ use RuntimeException;
 /**
  * Fixture-based, idempotent bootstrap of the PvE combat catalog (no network):
  *  - upserts the MVP moves from database/data/pve_mvp_moves.json,
- *  - upserts the type chart from database/data/type_effectiveness_gen9.json for the pinned ruleset,
+ *  - inserts and seals the type chart from database/data/type_effectiveness_gen9.json (never rewritten),
  *  - attaches **all** type-matching MVP moves (normal fallbacks only when no typed match) to every
  *    catalog creature. No artificial 4-move loadout cap — PvP uses owned collection creatures.
  *
@@ -50,7 +52,7 @@ class SeedCombatDataService
     }
 
     /**
-     * Idempotent upsert of the type chart only; safe to run before every production combat batch.
+     * Ensures the sealed type chart only; safe to run before every production combat batch.
      * Used by the live PokéAPI combat importer (type chart stays fixture-only Gen 9).
      */
     public function seedTypeChartOnly(): int
@@ -87,24 +89,56 @@ class SeedCombatDataService
         return $count;
     }
 
+    /**
+     * Insert-only: the chart of the current rules version is written once and sealed. A later run
+     * with the same chart writes nothing; a different chart needs a new rules version.
+     *
+     * @return int rows in the chart
+     */
     private function seedTypeChart(): int
     {
-        $ruleset = $this->rules->rulesVersion();
-        $count = 0;
-
-        foreach ($this->readFixture(self::TYPES_FIXTURE) as $row) {
-            TypeEffectiveness::query()->updateOrCreate(
-                [
-                    'ruleset' => $ruleset,
-                    'attacking_type_slug' => (string) $row['attacking_type_slug'],
-                    'defending_type_slug' => (string) $row['defending_type_slug'],
-                ],
-                ['multiplier' => (float) $row['multiplier']],
-            );
-            $count++;
+        $version = $this->rules->rulesVersion();
+        if ($version === TypeChartVersion::NEUTRAL) {
+            throw new RuntimeException('The type chart name "neutral" is reserved.');
         }
 
-        return $count;
+        $rows = array_map(static fn (array $row): array => [
+            'ruleset' => $version,
+            'attacking_type_slug' => (string) $row['attacking_type_slug'],
+            'defending_type_slug' => (string) $row['defending_type_slug'],
+            'multiplier' => (float) $row['multiplier'],
+        ], $this->readFixture(self::TYPES_FIXTURE));
+        $checksum = TypeChartChecksum::of($rows);
+        $differs = "Type chart {$version} differs from the stored one; publish the change under a new rules version.";
+
+        $sealed = TypeChartVersion::query()->where('version', $version)->first();
+        if ($sealed !== null) {
+            if ($sealed->checksum !== $checksum) {
+                throw new RuntimeException($differs);
+            }
+
+            return count($rows);
+        }
+
+        $stored = TypeEffectiveness::query()->where('ruleset', $version)->get()->toArray();
+        if ($stored === []) {
+            $now = now();
+            TypeEffectiveness::query()->insert(array_map(
+                static fn (array $row): array => $row + ['created_at' => $now, 'updated_at' => $now],
+                $rows,
+            ));
+        } elseif (TypeChartChecksum::of($stored) !== $checksum) {
+            throw new RuntimeException($differs);
+        }
+
+        TypeChartVersion::query()->create([
+            'version' => $version,
+            'checksum' => $checksum,
+            'row_count' => count($rows),
+            'sealed_at' => now(),
+        ]);
+
+        return count($rows);
     }
 
     /**
