@@ -14,4 +14,9 @@ enum AdminAuditAction: string
     case MfaReset = 'admin.mfa_reset';
     case RoleRemoved = 'admin.role_removed';
     case RulesetBaselinePublished = 'rules.baseline_published';
+    case RulesDraftCreated = 'rules.draft_created';
+    case RulesDraftUpdated = 'rules.draft_updated';
+    case RulesPublished = 'rules.published';
+    case RulesRolledBack = 'rules.rolled_back';
+    case StepUpFailed = 'auth.step_up_failed';
 }

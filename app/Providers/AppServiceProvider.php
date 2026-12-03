@@ -113,6 +113,10 @@ class AppServiceProvider extends ServiceProvider
                 ->by(is_int($pending) ? 'admin:'.$pending : 'ip:'.$request->ip());
         });
 
+        // Publication and rollback guess a six digit code: key by administrator, not by address.
+        RateLimiter::for('admin-stepup', fn (Request $request): Limit => Limit::perMinute((int) config('admin.rate_limits.mfa_per_minute'))
+            ->by('admin-stepup:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
         RateLimiter::for('admin-session', fn (Request $request): Limit => Limit::perMinute((int) config('admin.rate_limits.session_per_minute'))
             ->by((string) $request->ip()));
     }

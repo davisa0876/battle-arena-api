@@ -110,9 +110,25 @@ class AdminIsolationAndRbacTest extends TestCase
             ->filter(fn ($route) => str_starts_with($route->uri(), 'api/admin') && ! str_contains($route->uri(), '_test'));
 
         $this->assertEqualsCanonicalizing(
-            ['api/admin/csrf-cookie', 'api/admin/login', 'api/admin/mfa/verify', 'api/admin/me', 'api/admin/logout'],
+            [
+                'api/admin/csrf-cookie', 'api/admin/login', 'api/admin/mfa/verify', 'api/admin/me', 'api/admin/logout',
+                'api/admin/dashboard', 'api/admin/audit-logs',
+                'api/admin/game-rules', 'api/admin/game-rules/active', 'api/admin/game-rules/{ruleset}',
+                'api/admin/game-rules/{ruleset}/impact', 'api/admin/game-rules/{ruleset}/compare/{other}',
+                'api/admin/game-rules/drafts', 'api/admin/game-rules/drafts/{ruleset}',
+                'api/admin/game-rules/drafts/{ruleset}/validate', 'api/admin/game-rules/drafts/{ruleset}/publish',
+                'api/admin/game-rules/{ruleset}/rollback',
+            ],
             $routes->map->uri()->values()->all(),
         );
+
+        // Nothing under /api/admin is reachable without a session, except the sign-in routes themselves.
+        $open = ['csrf-cookie', 'login', 'mfa/verify'];
+        foreach ($routes as $route) {
+            if (! in_array(substr($route->uri(), strlen('api/admin/')), $open, true)) {
+                $this->assertContains(EnsureAdminAuthenticated::class, $route->gatherMiddleware(), $route->uri());
+            }
+        }
 
         foreach ($routes as $route) {
             $this->assertContains('admin', $route->gatherMiddleware());

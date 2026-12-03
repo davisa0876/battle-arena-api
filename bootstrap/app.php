@@ -32,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // stateful player session.
         then: static function (): void {
             Route::middleware('admin')->prefix('api/admin')->name('admin.')->group(base_path('routes/admin/auth.php'));
+            Route::middleware('admin')->prefix('api/admin')->name('admin.')->group(base_path('routes/admin/rules.php'));
         },
     )
     ->withSchedule(function (Schedule $schedule): void {

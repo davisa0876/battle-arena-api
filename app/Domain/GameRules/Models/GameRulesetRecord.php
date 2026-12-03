@@ -6,6 +6,7 @@ use App\Domain\GameRules\Enums\RulesetScope;
 use App\Domain\GameRules\Enums\RulesetSource;
 use App\Domain\GameRules\Enums\RulesetStatus;
 use App\Domain\GameRules\GameRuleset;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
@@ -14,6 +15,12 @@ use LogicException;
  * Persisted ruleset revision. Once published, its content never changes and it is never deleted;
  * the only later transition is published to retired. Database triggers enforce the same rule for
  * writes that bypass this model.
+ *
+ * @property RulesetScope $scope
+ * @property RulesetStatus $status
+ * @property RulesetSource $source
+ * @property CarbonImmutable|null $published_at
+ * @property CarbonImmutable|null $created_at
  */
 class GameRulesetRecord extends Model
 {

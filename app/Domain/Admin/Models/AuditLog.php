@@ -4,10 +4,17 @@ namespace App\Domain\Admin\Models;
 
 use App\Domain\Admin\Enums\AdminAuditAction;
 use App\Domain\Admin\Enums\AdminAuditOutcome;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
-/** Append-only administrative audit event. */
+/**
+ * Append-only administrative audit event.
+ *
+ * @property AdminAuditAction $action
+ * @property AdminAuditOutcome $outcome
+ * @property CarbonImmutable|null $created_at
+ */
 class AuditLog extends Model
 {
     public const UPDATED_AT = null;
