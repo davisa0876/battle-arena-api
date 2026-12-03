@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Runs the real migration shell script under bash with a mock console invoker, so no AWS access is
- * needed. Writes temporary files under storage/framework/testing, which must be writable.
+ * needed. Writes temporary files under the system temp directory.
  */
 class RunAwsMigrationsScriptTest extends TestCase
 {
@@ -64,7 +64,8 @@ class RunAwsMigrationsScriptTest extends TestCase
     {
         $bash = $this->resolveBash();
         $root = dirname(__DIR__, 3);
-        $workDir = $root.DIRECTORY_SEPARATOR.'storage'.DIRECTORY_SEPARATOR.'framework'.DIRECTORY_SEPARATOR.'testing';
+        // System temp, not storage/: the local Lambda container's code tree is read-only.
+        $workDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'ba-script-tests';
         if (! is_dir($workDir)) {
             mkdir($workDir, 0777, true);
         }
