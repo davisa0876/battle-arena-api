@@ -29,9 +29,13 @@ class PvpReplayTest extends TestCase
     use RefreshDatabase;
     use SeedsCombatCatalog;
 
+    /** Hook for the database-source twin of this test; config is the source here. */
+    protected function prepareRulesSource(): void {}
+
     public function test_seeded_match_replays_identically(): void
     {
         $this->seedCombatCatalog();
+        $this->prepareRulesSource();
         $this->fakeRedisPublish();
         [$host, $guest, $battleId] = $this->startMatch('charmander', 'bulbasaur');
 

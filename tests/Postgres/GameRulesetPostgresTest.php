@@ -6,6 +6,7 @@ use App\Application\Battles\SeedCombatDataService;
 use App\Application\GameRules\ActiveRulesetReader;
 use App\Application\GameRules\BaselineRulesetSeeder;
 use App\Application\GameRules\Enums\BaselineSeedStatus;
+use App\Application\GameRules\GameRulesProvider;
 use App\Domain\Creatures\Models\Creature;
 use App\Domain\OwnedCreatures\Models\OwnedCreature;
 use App\Domain\Progression\Models\PlayerProgress;
@@ -158,8 +159,23 @@ class GameRulesetPostgresTest extends TestCase
         $this->assertThrows(fn () => DB::unprepared('TRUNCATE type_effectiveness'), QueryException::class);
         $this->assertThrows(fn () => DB::unprepared('TRUNCATE type_chart_versions CASCADE'), QueryException::class);
 
-        $this->artisan('migrate:rollback', ['--force' => true, '--step' => 1])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--force' => true, '--path' => 'database/migrations/2026_12_03_300000_add_match_rule_pins_and_type_chart_versions.php'])->assertSuccessful();
         $this->assertSame(1, $cell()->update(['multiplier' => 1]));
+    }
+
+    public function test_postgres_database_source_resolves_the_stored_ruleset_with_one_read(): void
+    {
+        $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+        $record = app(BaselineRulesetSeeder::class)->seed()->record;
+        config(['game_rules.source' => 'database', 'game.battle.rewards.pve.win' => 999]);
+
+        DB::enableQueryLog();
+        $resolved = app(GameRulesProvider::class)->refresh();
+        $reads = collect(DB::getQueryLog())->filter(fn (array $q): bool => str_contains($q['query'], 'game_ruleset'))->count();
+
+        $this->assertSame($record->id, $resolved->rulesetId);
+        $this->assertSame(1, $reads);
+        $this->assertSame(10, config('game.battle.rewards.pve.win'));
     }
 
     public function test_postgres_guards_published_rulesets_and_the_active_pointer(): void

@@ -32,17 +32,21 @@ class PveReplayTest extends TestCase
         return [
             'easy' => ['easy', 'easy', 'squirtle', 'characterization-pve-easy', []],
             'normal' => ['normal', 'normal', 'bulbasaur', 'characterization-pve-normal', []],
-            // Matches written without rule keys: today they run on BattleRules::defaults().
-            'null snapshot' => ['legacy_null', 'easy', 'squirtle', 'characterization-pve-legacy', ['rules_snapshot' => null]],
-            'seeder snapshot' => ['legacy_seeder', 'normal', 'bulbasaur', 'characterization-pve-legacy', ['rules_snapshot' => ['seed' => 'pvp_preview']]],
+            // Matches written without rule keys run on BattleRules::defaults(); release A pinned them to the neutral chart.
+            'null snapshot' => ['legacy_null', 'easy', 'squirtle', 'characterization-pve-legacy', ['rules_snapshot' => null, 'type_chart_version' => 'neutral']],
+            'seeder snapshot' => ['legacy_seeder', 'normal', 'bulbasaur', 'characterization-pve-legacy', ['rules_snapshot' => ['seed' => 'pvp_preview'], 'type_chart_version' => 'neutral']],
         ];
     }
+
+    /** Hook for the database-source twin of this test; config is the source here. */
+    protected function prepareRulesSource(): void {}
 
     #[DataProvider('seededMatches')]
     public function test_seeded_match_replays_identically(string $golden, string $difficulty, string $opponent, string $seed, array $overrides): void
     {
         $this->seedCombatCatalog();
         config(['game.pve.opponent_creature_slugs' => [$opponent]]);
+        $this->prepareRulesSource();
         $user = $this->makePlayer();
         $owned = OwnedCreature::factory()->create([
             'user_id' => $user->id,

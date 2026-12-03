@@ -17,6 +17,9 @@ use App\Domain\Battle\Models\PveBattle;
 use App\Domain\Creatures\Models\Creature;
 use App\Domain\OwnedCreatures\Models\OwnedCreature;
 use App\Models\User;
+use App\Application\GameRules\GameRulesProvider;
+use App\Domain\Battle\BattleRewardPolicy;
+use App\Domain\Battle\Models\TypeChartVersion;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Support\Str;
 
@@ -36,6 +39,8 @@ final class StartPveBattleService
         private readonly CombatantFactory $combatants,
         private readonly BattleStateMapper $mapper,
         private readonly AbandonPveBattleService $abandon,
+        private readonly GameRulesProvider $gameRules,
+        private readonly BattleRewardPolicy $rewardPolicy,
     ) {}
 
     /**
@@ -97,6 +102,9 @@ final class StartPveBattleService
                 'version' => 1,
                 'rules_version' => $rules->rulesVersion,
                 'rules_snapshot' => $rules->toArray(),
+                'game_ruleset_id' => $this->gameRules->current()?->rulesetId,
+                'reward_snapshot' => $this->rewardPolicy->rewardsForMode(BattleRewardPolicy::MODE_PVE),
+                'type_chart_version' => TypeChartVersion::pinFor($rules->rulesVersion),
                 'difficulty' => $difficulty,
                 'outcome' => null,
                 'rng_seed' => $seed,

@@ -22,6 +22,15 @@ class TypeChartVersion extends Model
         'sealed_at',
     ];
 
+    /**
+     * The chart a match started under `$rulesVersion` is pinned to: that version once it is sealed,
+     * otherwise the neutral chart (no rows, every multiplier 1.0).
+     */
+    public static function pinFor(string $rulesVersion): string
+    {
+        return static::query()->where('version', $rulesVersion)->exists() ? $rulesVersion : self::NEUTRAL;
+    }
+
     protected function casts(): array
     {
         return [

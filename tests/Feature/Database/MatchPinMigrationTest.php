@@ -39,7 +39,7 @@ class MatchPinMigrationTest extends TestCase
         $before = $this->matchData();
         $this->artisan('migrate', ['--force' => true])->assertSuccessful();
 
-        $this->artisan('migrate:rollback', ['--force' => true, '--step' => 1])->assertSuccessful();
+        $this->artisan('migrate:rollback', ['--force' => true, '--path' => 'database/migrations/2026_12_03_300000_add_match_rule_pins_and_type_chart_versions.php'])->assertSuccessful();
 
         $this->assertFalse(Schema::hasTable('type_chart_versions'));
         $this->assertFalse(Schema::hasColumn('pve_battles', 'type_chart_version'));

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Application\Config\ProductionRuntimeGuard;
 use App\Application\Creatures\Contracts\CreatureCatalogProvider;
+use App\Application\GameRules\GameRulesProvider;
 use App\Domain\OwnedCreatures\Models\OwnedCreature;
 use App\Infrastructure\External\PokeApi\Enums\PokeApiCacheStore;
 use App\Infrastructure\External\PokeApi\PokeApiClient;
@@ -47,6 +48,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(PokeApiCreatureMapper::class);
         $this->app->singleton(PokeApiCombatMapper::class);
+        $this->app->scoped(GameRulesProvider::class);
 
         $this->app->bind(CreatureCatalogProvider::class, PokeApiCreatureProvider::class);
     }

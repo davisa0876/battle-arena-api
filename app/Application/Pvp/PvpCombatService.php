@@ -6,10 +6,12 @@ namespace App\Application\Pvp;
 
 use App\Application\Battles\CombatantFactory;
 use App\Application\Battles\PveRulesProvider;
+use App\Application\GameRules\GameRulesProvider;
 use App\Application\Pvp\Exceptions\PvpLobbyException;
 use App\Domain\Battle\BattleRewardPolicy;
 use App\Domain\Battle\CombatSide;
 use App\Domain\Battle\DefenseType;
+use App\Domain\Battle\Models\TypeChartVersion;
 use App\Domain\Battle\Pvp\PvpTurnEngine;
 use App\Domain\Battle\Random\SeededRandomSource;
 use App\Domain\OwnedCreatures\Models\OwnedCreature;
@@ -43,6 +45,7 @@ final class PvpCombatService
         private readonly BattleRewardPolicy $rewardPolicy,
         private readonly PvpBattleTerminalService $terminal,
         private readonly PvpActionDeadlineService $deadlines,
+        private readonly GameRulesProvider $gameRules,
     ) {}
 
     /**
@@ -242,6 +245,8 @@ final class PvpCombatService
                 'rules_version' => $rules->rulesVersion,
                 'rules_snapshot' => $rulesSnapshot,
                 'reward_snapshot' => $rewardSnapshot,
+                'game_ruleset_id' => $this->gameRules->current()?->rulesetId,
+                'type_chart_version' => TypeChartVersion::pinFor($rules->rulesVersion),
                 'last_event_sequence' => 1,
                 'started_at' => now(),
             ]);
@@ -493,7 +498,7 @@ final class PvpCombatService
                 (int) sprintf('%u', crc32((string) $battle->rng_seed)),
                 (int) $battle->rng_cursor,
             );
-            $chart = $this->rules->chart($state->rules->rulesVersion);
+            $chart = $this->rules->chart($battle->type_chart_version ?? $state->rules->rulesVersion);
 
             try {
                 $transition = $this->turns->resolveDefense($state, (int) $user->id, $defenseType, $rng, $chart);

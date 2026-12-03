@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * Authoritative persisted PvP match. `version` increments on every transition; the RNG seed and cursor
  * stay server-side. Rules and reward amounts are snapshotted at creation.
+ *
+ * @property array<string, int>|null $reward_snapshot trainer XP pinned when the match started
  */
 class PvpBattle extends Model
 {
@@ -51,6 +53,8 @@ class PvpBattle extends Model
         'rules_version',
         'rules_snapshot',
         'reward_snapshot',
+        'game_ruleset_id',
+        'type_chart_version',
         'winner_user_id',
         'loser_user_id',
         'forfeiting_user_id',
@@ -75,6 +79,7 @@ class PvpBattle extends Model
             'rng_cursor' => 'integer',
             'rules_snapshot' => 'array',
             'reward_snapshot' => 'array',
+            'game_ruleset_id' => 'integer',
             'rewards_processed' => 'boolean',
             'last_event_sequence' => 'integer',
             'started_at' => 'datetime',

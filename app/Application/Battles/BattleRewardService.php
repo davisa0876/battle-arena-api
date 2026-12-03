@@ -29,7 +29,11 @@ class BattleRewardService
      *
      * `verified` is a server-side assertion and must never be copied from request input.
      *
-     * @param  array{match_id: string, mode: string, outcome: string, verified?: bool}  $result
+     * A `reward_snapshot` ({win, loss}) is the amount pinned when the match started. With it the
+     * settlement pays that amount and does not re-check eligibility against today's rules, so a
+     * publication during a match can neither change its reward nor strand it unfinishable.
+     *
+     * @param  array{match_id: string, mode: string, outcome: string, verified?: bool, reward_snapshot?: array{win: int, loss: int}}  $result
      *
      * @throws InvalidArgumentException for an unverified, malformed or ineligible result
      */
@@ -39,6 +43,7 @@ class BattleRewardService
         $mode = mb_strtolower(trim((string) ($result['mode'] ?? '')));
         $outcome = mb_strtolower(trim((string) ($result['outcome'] ?? '')));
         $verified = (bool) ($result['verified'] ?? false);
+        $pinned = $result['reward_snapshot'] ?? null;
 
         if ($matchId === '') {
             throw new InvalidArgumentException('A match id is required.');
@@ -52,15 +57,15 @@ class BattleRewardService
             PvpFeatureGate::ensureEnabled();
         }
 
-        if ($mode === BattleRewardPolicy::MODE_PVP && ! $this->eligibility->canEnterPvpForUser($user)) {
+        if ($pinned === null && $mode === BattleRewardPolicy::MODE_PVP && ! $this->eligibility->canEnterPvpForUser($user)) {
             throw new InvalidArgumentException('Trainer is not eligible for PvP rewards.');
         }
 
-        if ($mode === BattleRewardPolicy::MODE_PVE && ! $this->eligibility->canEnterPve((int) ($user->progress?->level ?? 1))) {
+        if ($pinned === null && $mode === BattleRewardPolicy::MODE_PVE && ! $this->eligibility->canEnterPve((int) ($user->progress?->level ?? 1))) {
             throw new InvalidArgumentException('Trainer is not eligible for PvE rewards.');
         }
 
-        $amount = $this->rewards->xpFor($mode, $outcome);
+        $amount = $pinned === null ? $this->rewards->xpFor($mode, $outcome) : $this->pinnedXp($pinned, $outcome);
         $idempotencyKey = sprintf('battle:%s:%s:%d', $mode, $matchId, $user->id);
 
         return $this->progression->awardXp(
@@ -70,5 +75,17 @@ class BattleRewardService
             $matchId,
             $idempotencyKey,
         );
+    }
+
+    /**
+     * @param  array{win: int, loss: int}  $pinned
+     */
+    private function pinnedXp(array $pinned, string $outcome): int
+    {
+        if (! in_array($outcome, [BattleRewardPolicy::OUTCOME_WIN, BattleRewardPolicy::OUTCOME_LOSS], true)) {
+            throw new InvalidArgumentException('Unsupported battle outcome.');
+        }
+
+        return (int) $pinned[$outcome];
     }
 }

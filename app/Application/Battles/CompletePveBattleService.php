@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Battles;
 
 use App\Domain\Battle\BattleRewardPolicy;
+use App\Domain\Battle\LegacyBattleRewards;
 use App\Domain\Battle\Models\PveBattle;
 use App\Models\User;
 
@@ -55,6 +56,7 @@ final class CompletePveBattleService
             'mode' => BattleRewardPolicy::MODE_PVE,
             'outcome' => (string) $battle->outcome,
             'verified' => true,
+            'reward_snapshot' => LegacyBattleRewards::resolve($battle->reward_snapshot, LegacyBattleRewards::PVE),
         ]);
 
         $battle->reward_processed = true;

@@ -58,7 +58,7 @@ final class GameRulesetSchemaV1
      */
     public static function definition(): array
     {
-        $reward = ['win' => 'int:0', 'loss' => 'int:0'];
+        $reward = ['win' => 'int:1', 'loss' => 'int:1'];
         $plainDefense = ['stamina_cost' => 'int:0', 'damage_multiplier' => 'number:0'];
 
         return [

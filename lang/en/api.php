@@ -26,6 +26,7 @@ return [
     'selection_unavailable' => 'This creature is not available for selection.',
     'selection_duplicate' => 'This selection request was already processed.',
     'pvp_locked' => 'PvP unlocks at trainer level :level.',
+    'game_rules_unavailable' => 'Game rules are temporarily unavailable. Please try again shortly.',
     'realtime' => [
         'ticket_unavailable' => 'Realtime tickets are temporarily unavailable. Please try again.',
     ],

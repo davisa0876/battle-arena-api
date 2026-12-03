@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Authoritative persisted PvE match. `version` increments on every successful transition.
  * `rng_seed` / `rng_cursor` never leave the server.
+ *
+ * @property array<string, int>|null $reward_snapshot trainer XP pinned when the match started
  */
 class PveBattle extends Model
 {
@@ -36,6 +38,9 @@ class PveBattle extends Model
         'version',
         'rules_version',
         'rules_snapshot',
+        'game_ruleset_id',
+        'reward_snapshot',
+        'type_chart_version',
         'difficulty',
         'outcome',
         'end_reason',
@@ -55,6 +60,8 @@ class PveBattle extends Model
             'version' => 'integer',
             'rng_cursor' => 'integer',
             'rules_snapshot' => 'array',
+            'reward_snapshot' => 'array',
+            'game_ruleset_id' => 'integer',
             'opponent_pending_action' => 'array',
             'reward_processed' => 'boolean',
             'xp_awarded' => 'integer',

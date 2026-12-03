@@ -26,6 +26,7 @@ return [
     'selection_unavailable' => 'Cette creature n\'est pas disponible a la selection.',
     'selection_duplicate' => 'Cette demande de selection a deja ete traitee.',
     'pvp_locked' => 'Le JcJ se debloque au niveau dresseur :level.',
+    'game_rules_unavailable' => 'Les règles du jeu sont temporairement indisponibles. Réessayez dans quelques instants.',
     'realtime' => [
         'ticket_unavailable' => 'Les tickets temps reel sont temporairement indisponibles. Veuillez reessayer.',
     ],

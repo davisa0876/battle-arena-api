@@ -26,6 +26,7 @@ return [
     'selection_unavailable' => 'Esta criatura nao esta disponivel para selecao.',
     'selection_duplicate' => 'Esta solicitacao de selecao ja foi processada.',
     'pvp_locked' => 'O PvP desbloqueia no nivel de treinador :level.',
+    'game_rules_unavailable' => 'As regras do jogo estão temporariamente indisponíveis. Tente novamente em instantes.',
     'realtime' => [
         'ticket_unavailable' => 'Os tickets em tempo real estao temporariamente indisponiveis. Tente novamente.',
     ],

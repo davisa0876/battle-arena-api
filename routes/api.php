@@ -19,17 +19,32 @@ use App\Http\Controllers\Api\Profile\MeController;
 use App\Http\Controllers\Api\Profile\PublicPlayerController;
 use App\Http\Controllers\Api\Profile\UpdatePasswordController;
 use App\Http\Controllers\Api\Profile\UpdateProfileController;
+use App\Http\Controllers\Api\Pve\AbandonBattleController;
+use App\Http\Controllers\Api\Pve\AttackController;
+use App\Http\Controllers\Api\Pve\BattleEventsController;
+use App\Http\Controllers\Api\Pve\BattleStateController;
+use App\Http\Controllers\Api\Pve\DefendController;
+use App\Http\Controllers\Api\Pve\StartBattleController;
 use App\Http\Controllers\Api\Pvp\AcceptInvitationController;
+use App\Http\Controllers\Api\Pvp\AttackBattleController;
 use App\Http\Controllers\Api\Pvp\CancelInvitationController;
 use App\Http\Controllers\Api\Pvp\CreateRoomController;
+use App\Http\Controllers\Api\Pvp\CurrentLobbyController;
 use App\Http\Controllers\Api\Pvp\DeclineInvitationController;
+use App\Http\Controllers\Api\Pvp\DefendBattleController;
+use App\Http\Controllers\Api\Pvp\ForfeitBattleController;
 use App\Http\Controllers\Api\Pvp\IssueSubscriptionGrantController;
 use App\Http\Controllers\Api\Pvp\LeaveRoomController;
 use App\Http\Controllers\Api\Pvp\ListInvitationsController;
+use App\Http\Controllers\Api\Pvp\ListOnlineOpponentsController;
+use App\Http\Controllers\Api\Pvp\ReadyRoomController;
+use App\Http\Controllers\Api\Pvp\SelectCreatureController;
+use App\Http\Controllers\Api\Pvp\ShowBattleController;
 use App\Http\Controllers\Api\Pvp\ShowRoomController;
 use App\Http\Controllers\Api\Realtime\IssueTicketController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\ReadyController;
+use App\Http\Middleware\ApplyGameRules;
 use App\Http\Middleware\EnsurePvpEnabled;
 use Illuminate\Support\Facades\Route;
 
@@ -38,15 +53,17 @@ Route::get('/health', HealthController::class);
 Route::get('/ready', ReadyController::class);
 
 // Catalog (public, read-only)
-Route::get('/creatures', [CreatureController::class, 'index']);
-Route::get('/creatures/{slug}', [CreatureController::class, 'show']);
-Route::get('/creature-types', [CreatureTypeController::class, 'index']);
+Route::middleware(ApplyGameRules::class)->group(function (): void {
+    Route::get('/creatures', [CreatureController::class, 'index']);
+    Route::get('/creatures/{slug}', [CreatureController::class, 'show']);
+    Route::get('/creature-types', [CreatureTypeController::class, 'index']);
 
-// Game rules (public)
-Route::get('/game/rules', GameRulesController::class);
+    // Game rules (public)
+    Route::get('/game/rules', GameRulesController::class);
 
-// Public player data
-Route::get('/players/{handle}', [PublicPlayerController::class, 'show']);
+    // Public player data
+    Route::get('/players/{handle}', [PublicPlayerController::class, 'show']);
+});
 Route::get('/avatars/{userId}', AvatarStreamController::class)->whereNumber('userId')->name('avatars.show');
 
 // Authentication (public)
@@ -60,7 +77,7 @@ Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 've
     ->name('verification.verify');
 
 // Authenticated (Sanctum: session cookie for web, bearer token for mobile)
-Route::middleware('auth:sanctum')->group(function (): void {
+Route::middleware(['auth:sanctum', ApplyGameRules::class])->group(function (): void {
     Route::post('/logout', LogoutController::class);
 
     Route::post('/realtime/tickets', IssueTicketController::class)
@@ -81,15 +98,15 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('/me/creatures/{id}', [OwnedCreatureController::class, 'show'])->whereNumber('id');
     Route::patch('/me/creatures/{id}/select', SelectOwnedCreatureController::class)->whereNumber('id');
 
-    Route::post('/pve/battles', \App\Http\Controllers\Api\Pve\StartBattleController::class)
+    Route::post('/pve/battles', StartBattleController::class)
         ->middleware('throttle:pve-actions');
-    Route::get('/pve/battles/{battle}', \App\Http\Controllers\Api\Pve\BattleStateController::class);
-    Route::get('/pve/battles/{battle}/events', \App\Http\Controllers\Api\Pve\BattleEventsController::class);
-    Route::post('/pve/battles/{battle}/attack', \App\Http\Controllers\Api\Pve\AttackController::class)
+    Route::get('/pve/battles/{battle}', BattleStateController::class);
+    Route::get('/pve/battles/{battle}/events', BattleEventsController::class);
+    Route::post('/pve/battles/{battle}/attack', AttackController::class)
         ->middleware('throttle:pve-actions');
-    Route::post('/pve/battles/{battle}/defend', \App\Http\Controllers\Api\Pve\DefendController::class)
+    Route::post('/pve/battles/{battle}/defend', DefendController::class)
         ->middleware('throttle:pve-actions');
-    Route::post('/pve/battles/{battle}/abandon', \App\Http\Controllers\Api\Pve\AbandonBattleController::class)
+    Route::post('/pve/battles/{battle}/abandon', AbandonBattleController::class)
         ->middleware('throttle:pve-actions');
 
     // Every PvP route sits behind the master switch (game.features.pvp).
@@ -97,9 +114,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
         // Phase 5B.1 — private PvP lobbies and invitations
         Route::post('/pvp/rooms', CreateRoomController::class)
             ->middleware('throttle:pvp-mutations');
-        Route::get('/pvp/online', \App\Http\Controllers\Api\Pvp\ListOnlineOpponentsController::class)
+        Route::get('/pvp/online', ListOnlineOpponentsController::class)
             ->middleware('throttle:60,1');
-        Route::get('/pvp/lobby', \App\Http\Controllers\Api\Pvp\CurrentLobbyController::class);
+        Route::get('/pvp/lobby', CurrentLobbyController::class);
         Route::get('/pvp/invitations', ListInvitationsController::class);
         Route::post('/pvp/invitations/{invitation}/accept', AcceptInvitationController::class)
             ->middleware('throttle:pvp-mutations');
@@ -114,18 +131,18 @@ Route::middleware('auth:sanctum')->group(function (): void {
             ->middleware('throttle:pvp-grants');
 
         // Phase 5B.2 — authoritative two-human PvP combat
-        Route::put('/pvp/rooms/{room}/selection', \App\Http\Controllers\Api\Pvp\SelectCreatureController::class)
+        Route::put('/pvp/rooms/{room}/selection', SelectCreatureController::class)
             ->middleware('throttle:pvp-mutations');
-        Route::post('/pvp/rooms/{room}/ready', \App\Http\Controllers\Api\Pvp\ReadyRoomController::class)
+        Route::post('/pvp/rooms/{room}/ready', ReadyRoomController::class)
             ->middleware('throttle:pvp-mutations');
-        Route::get('/pvp/battles/{battle}', \App\Http\Controllers\Api\Pvp\ShowBattleController::class);
-        Route::get('/pvp/battles/{battle}/events', \App\Http\Controllers\Api\Pvp\BattleEventsController::class);
-        Route::post('/pvp/battles/{battle}/attack', \App\Http\Controllers\Api\Pvp\AttackBattleController::class)
+        Route::get('/pvp/battles/{battle}', ShowBattleController::class);
+        Route::get('/pvp/battles/{battle}/events', App\Http\Controllers\Api\Pvp\BattleEventsController::class);
+        Route::post('/pvp/battles/{battle}/attack', AttackBattleController::class)
             ->middleware('throttle:pvp-mutations');
-        Route::post('/pvp/battles/{battle}/defend', \App\Http\Controllers\Api\Pvp\DefendBattleController::class)
+        Route::post('/pvp/battles/{battle}/defend', DefendBattleController::class)
             ->middleware('throttle:pvp-mutations');
         // Phase 5B.4 — explicit forfeit (leave during battle stays blocked)
-        Route::post('/pvp/battles/{battle}/forfeit', \App\Http\Controllers\Api\Pvp\ForfeitBattleController::class)
+        Route::post('/pvp/battles/{battle}/forfeit', ForfeitBattleController::class)
             ->middleware('throttle:pvp-mutations');
     });
 });

@@ -111,7 +111,7 @@ final class SubmitPveAttackService
                 (int) sprintf('%u', crc32((string) $battle->rng_seed)),
                 (int) $battle->rng_cursor,
             );
-            $chart = $this->rules->chart($state->rules->rulesVersion);
+            $chart = $this->rules->chart($battle->type_chart_version ?? $state->rules->rulesVersion);
 
             try {
                 if ($recoverSkip) {
