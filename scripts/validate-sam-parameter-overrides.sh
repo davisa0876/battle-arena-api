@@ -26,7 +26,10 @@ required=(
 )
 
 # Optional: SessionDomain may be omitted or empty.
+# Optional administration switches: AdminEnabled=true requires AdminOriginSecretParameterName.
 declare -A seen=()
+admin_enabled=false
+admin_secret_name=
 
 for token in $PARAMS; do
   case "$token" in
@@ -92,6 +95,20 @@ for token in $PARAMS; do
           fi
           ;;
         SessionDomain) ;;
+        AdminEnabled)
+          if [[ ! "$value" =~ ^(true|false)$ ]]; then
+            echo "AdminEnabled must be true or false." >&2
+            exit 1
+          fi
+          admin_enabled="$value"
+          ;;
+        AdminOriginSecretParameterName)
+          if [[ ! "$value" =~ ^/[A-Za-z0-9_./-]+$ ]]; then
+            echo "Invalid SSM parameter name shape for $key (must start with /)." >&2
+            exit 1
+          fi
+          admin_secret_name="$value"
+          ;;
         BrefPhpLayerArn|GdLayerArn) ;;
         *)
           echo "Unknown SAM parameter key: $key" >&2
@@ -114,6 +131,11 @@ for key in "${required[@]}"; do
   fi
 done
 if [ "$missing" -ne 0 ]; then
+  exit 1
+fi
+
+if [ "$admin_enabled" = true ] && [ -z "$admin_secret_name" ]; then
+  echo "AdminEnabled=true requires AdminOriginSecretParameterName." >&2
   exit 1
 fi
 
