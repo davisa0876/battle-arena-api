@@ -26,6 +26,7 @@ return [
     'selection_unavailable' => 'Questa creatura non e disponibile per la selezione.',
     'selection_duplicate' => 'Questa richiesta di selezione e gia stata elaborata.',
     'pvp_locked' => 'Il PvP si sblocca al livello allenatore :level.',
+    'game_rules_unavailable' => 'Le regole del gioco sono temporaneamente non disponibili. Riprova tra poco.',
     'realtime' => [
         'ticket_unavailable' => 'I ticket in tempo reale non sono temporaneamente disponibili. Riprova.',
     ],

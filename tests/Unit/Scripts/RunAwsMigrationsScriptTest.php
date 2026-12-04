@@ -7,7 +7,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Runs the real migration shell script under bash with a mock console invoker, so no AWS access is
- * needed. Writes temporary files under storage/framework/testing, which must be writable.
+ * needed. Writes temporary files under the system temp directory.
  */
 class RunAwsMigrationsScriptTest extends TestCase
 {
@@ -64,7 +64,8 @@ class RunAwsMigrationsScriptTest extends TestCase
     {
         $bash = $this->resolveBash();
         $root = dirname(__DIR__, 3);
-        $workDir = $root.DIRECTORY_SEPARATOR.'storage'.DIRECTORY_SEPARATOR.'framework'.DIRECTORY_SEPARATOR.'testing';
+        // System temp, not storage/: the local Lambda container's code tree is read-only.
+        $workDir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'ba-script-tests';
         if (! is_dir($workDir)) {
             mkdir($workDir, 0777, true);
         }
@@ -239,12 +240,16 @@ BASH;
         ];
         $probe = $this->toBashPath(dirname(__DIR__, 3).DIRECTORY_SEPARATOR.'scripts'.DIRECTORY_SEPARATOR.'run-aws-migrations.sh');
         foreach ($candidates as $candidate) {
+            // Absolute candidates exist only on Windows; probing them elsewhere raises a spawn warning.
+            if (str_contains($candidate, '\\') && ! is_file($candidate)) {
+                continue;
+            }
             $descriptors = [
                 0 => ['pipe', 'r'],
                 1 => ['pipe', 'w'],
                 2 => ['pipe', 'w'],
             ];
-            $proc = @proc_open([$candidate, '-lc', 'test -f '.$this->bashSingleQuote($probe).' && echo ok'], $descriptors, $pipes);
+            $proc = proc_open([$candidate, '-lc', 'test -f '.$this->bashSingleQuote($probe).' && echo ok'], $descriptors, $pipes);
             if (! is_resource($proc)) {
                 continue;
             }

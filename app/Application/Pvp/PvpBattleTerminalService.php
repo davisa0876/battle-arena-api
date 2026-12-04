@@ -6,6 +6,7 @@ namespace App\Application\Pvp;
 
 use App\Application\Battles\BattleRewardService;
 use App\Domain\Battle\BattleRewardPolicy;
+use App\Domain\Battle\LegacyBattleRewards;
 use App\Domain\Pvp\Models\PvpBattle;
 use App\Domain\Pvp\Models\PvpBattleEvent;
 use App\Domain\Pvp\Models\PvpBattleReward;
@@ -123,17 +124,20 @@ final class PvpBattleTerminalService
         $winner = User::query()->with('progress')->findOrFail((int) $battle->winner_user_id);
         $loser = User::query()->with('progress')->findOrFail((int) $battle->loser_user_id);
 
+        $rewardSnapshot = LegacyBattleRewards::resolve($battle->reward_snapshot, LegacyBattleRewards::PVP);
         $winnerResult = $this->rewards->awardForCompletedMatch($winner, [
             'match_id' => (string) $battle->id,
             'mode' => BattleRewardPolicy::MODE_PVP,
             'outcome' => BattleRewardPolicy::OUTCOME_WIN,
             'verified' => true,
+            'reward_snapshot' => $rewardSnapshot,
         ]);
         $loserResult = $this->rewards->awardForCompletedMatch($loser, [
             'match_id' => (string) $battle->id,
             'mode' => BattleRewardPolicy::MODE_PVP,
             'outcome' => BattleRewardPolicy::OUTCOME_LOSS,
             'verified' => true,
+            'reward_snapshot' => $rewardSnapshot,
         ]);
 
         PvpBattleReward::query()->create([

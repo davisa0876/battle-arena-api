@@ -163,6 +163,65 @@ jobs:
       - name: Feature suite
         run: php artisan test --testsuite=Feature
 
+  postgres-rulesets:
+    name: postgres-rulesets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        # Throwaway database that exists only for this job; these are not secrets.
+        env:
+          POSTGRES_DB: battle_arena_rules_test
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d battle_arena_rules_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_USERNAME: ci
+      DB_PASSWORD: ci-only-password
+      RULESET_PG_TEST_DATABASE: battle_arena_rules_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, pdo_sqlite, sqlite3, pdo_pgsql, bcmath, intl, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Get Composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --no-interaction
+
+      # A skipped test here would mean the database was never exercised.
+      - name: PostgreSQL ruleset integration tests
+        run: vendor/bin/phpunit tests/Postgres --fail-on-skipped
+
   pint:
     name: pint
     runs-on: ubuntu-latest

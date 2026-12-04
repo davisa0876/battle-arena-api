@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * One cell of the versioned elemental chart: (ruleset, attacking type, defending type) => multiplier.
+ * Rows of a sealed chart ({@see TypeChartVersion}) are immutable.
  */
 class TypeEffectiveness extends Model
 {

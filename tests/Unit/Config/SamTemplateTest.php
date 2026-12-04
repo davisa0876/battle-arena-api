@@ -45,6 +45,14 @@ class SamTemplateTest extends TestCase
         }
     }
 
+    public function test_administration_is_closed_by_default_and_its_secret_is_a_runtime_reference(): void
+    {
+        $this->assertSame('false', $this->template['Parameters']['AdminEnabled']['Default']);
+        $this->assertSame('', $this->template['Parameters']['AdminOriginSecretParameterName']['Default']);
+        $this->assertStringContainsString('bref-ssm:${AdminOriginSecretParameterName}', $this->flatten($this->env('ApiFunction')['ADMIN_ORIGIN_SECRET']));
+        $this->assertArrayNotHasKey('ADMIN_ENABLED', $this->env('ConsoleFunction'));
+    }
+
     public function test_secrets_are_runtime_references_only(): void
     {
         foreach (array_keys($this->functions()) as $name) {
@@ -56,7 +64,7 @@ class SamTemplateTest extends TestCase
         }
 
         foreach ($this->template['Parameters'] as $name => $parameter) {
-            if (str_ends_with($name, 'ParameterName')) {
+            if (str_ends_with($name, 'ParameterName') && $name !== 'AdminOriginSecretParameterName') {
                 $this->assertArrayNotHasKey('Default', $parameter, $name);
             }
         }

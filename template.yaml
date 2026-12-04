@@ -75,6 +75,20 @@ Parameters:
     Default: ''
     Description: Optional SESSION_DOMAIN (parent domain with leading dot for custom domains). Leave empty for host-only CloudFront cookies.
 
+  AdminEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: Opens /api/admin/*. Keep false until the owner approves; also requires AdminOriginSecretParameterName.
+  AdminOriginSecretParameterName:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^/[A-Za-z0-9_./-]+$'
+    Description: Optional SSM SecureString holding the secret CloudFront sends as X-Origin-Verify.
+
+Conditions:
+  HasAdminOriginSecret: !Not [!Equals [!Ref AdminOriginSecretParameterName, '']]
+
 Globals:
   Function:
     Runtime: provided.al2023
@@ -161,6 +175,10 @@ Resources:
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${DatabaseAppUrlParameterName}
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${RedisApiUrlParameterName}
                   - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${ResendApiKeyParameterName}
+                  - !If
+                    - HasAdminOriginSecret
+                    - !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${AdminOriginSecretParameterName}
+                    - !Ref AWS::NoValue
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
                 Resource: !Sub arn:${AWS::Partition}:s3:::${AssetsBucketName}/profiles/*
@@ -235,6 +253,11 @@ Resources:
         Variables:
           BREF_RUNTIME: fpm
           BREF_BINARY_RESPONSES: '1'
+          ADMIN_ENABLED: !Ref AdminEnabled
+          ADMIN_ORIGIN_SECRET: !If
+            - HasAdminOriginSecret
+            - !Sub bref-ssm:${AdminOriginSecretParameterName}
+            - ''
           APP_URL: !Ref AppUrl
           FRONTEND_URL: !Ref FrontendOrigins
           SANCTUM_STATEFUL_DOMAINS: !Ref SanctumStatefulDomains

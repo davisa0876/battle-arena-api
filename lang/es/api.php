@@ -26,6 +26,7 @@ return [
     'selection_unavailable' => 'Esta criatura no esta disponible para seleccion.',
     'selection_duplicate' => 'Esta solicitud de seleccion ya fue procesada.',
     'pvp_locked' => 'El JcJ se desbloquea en el nivel de entrenador :level.',
+    'game_rules_unavailable' => 'Las reglas del juego no están disponibles temporalmente. Inténtalo de nuevo en unos instantes.',
     'realtime' => [
         'ticket_unavailable' => 'Los tickets en tiempo real no estan disponibles temporalmente. Intentalo de nuevo.',
     ],
