@@ -5,6 +5,7 @@ use App\Http\Middleware\Admin\EnsureAdminEnabled;
 use App\Http\Middleware\Admin\EnsureAdminPermission;
 use App\Http\Middleware\Admin\PreventAdminRequestForgery;
 use App\Http\Middleware\Admin\UseAdminSession;
+use App\Http\Middleware\Admin\VerifyAdminOrigin;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\UseLambdaSourceIp;
@@ -55,6 +56,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Order matters: the session config swap must precede StartSession.
         $middleware->group('admin', [
             EnsureAdminEnabled::class,
+            VerifyAdminOrigin::class,
             AssignRequestId::class,
             SetLocale::class,
             AdminResponseHeaders::class,

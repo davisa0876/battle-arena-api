@@ -15,6 +15,9 @@ return [
 
     'enabled' => (bool) env('ADMIN_ENABLED', false),
 
+    // Shared secret the CDN adds to admin origin requests. Required (32+ characters) in production.
+    'origin_secret' => env('ADMIN_ORIGIN_SECRET'),
+
     // Overrides applied to config/session.php for admin requests only, so admin and player
     // sessions never share a cookie. Path scoping keeps the cookie off player routes.
     'session' => [

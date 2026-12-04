@@ -6,6 +6,7 @@ use App\Application\Config\ProductionRuntimeGuard;
 use App\Application\Creatures\Contracts\CreatureCatalogProvider;
 use App\Application\GameRules\GameRulesProvider;
 use App\Domain\OwnedCreatures\Models\OwnedCreature;
+use App\Http\Middleware\Admin\VerifyAdminOrigin;
 use App\Infrastructure\External\PokeApi\Enums\PokeApiCacheStore;
 use App\Infrastructure\External\PokeApi\PokeApiClient;
 use App\Infrastructure\External\PokeApi\PokeApiCombatMapper;
@@ -48,6 +49,8 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(PokeApiCreatureMapper::class);
         $this->app->singleton(PokeApiCombatMapper::class);
+        $this->app->when(VerifyAdminOrigin::class)->needs('$production')->give(fn (): bool => $this->app->environment('production'));
+
         $this->app->scoped(GameRulesProvider::class);
 
         $this->app->bind(CreatureCatalogProvider::class, PokeApiCreatureProvider::class);
