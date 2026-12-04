@@ -9,17 +9,19 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The HTTP API stays reachable without the edge WAF, so admin requests must prove they came through
- * the CDN, which adds a secret origin header. Only then is the CDN's viewer address believed;
- * X-Forwarded-For is never read.
+ * the CDN, which adds a secret origin header. Only then is the viewer address believed, from the
+ * header the CDN's viewer-request function overwrites. X-Forwarded-For and CloudFront-Viewer-Address
+ * are never read: the first is client-extensible and the second is not guaranteed to be overwritten
+ * with the origin request policy in use.
  *
- * In production a missing or short secret closes the surface. Elsewhere an empty secret means
- * there is no CDN in front.
+ * In production a missing or short secret closes the surface, and so does a missing viewer address
+ * (the edge function is not attached). Elsewhere an empty secret means there is no CDN in front.
  */
 final class VerifyAdminOrigin
 {
     public const SECRET_HEADER = 'X-Origin-Verify';
 
-    public const VIEWER_HEADER = 'CloudFront-Viewer-Address';
+    public const VIEWER_HEADER = 'X-Admin-Viewer-IP';
 
     private const MINIMUM_SECRET_LENGTH = 32;
 
@@ -41,24 +43,14 @@ final class VerifyAdminOrigin
             throw new NotFoundHttpException;
         }
 
-        $viewer = $this->viewerIp((string) $request->headers->get(self::VIEWER_HEADER));
-        if ($viewer !== null) {
+        $viewer = filter_var((string) $request->headers->get(self::VIEWER_HEADER), FILTER_VALIDATE_IP);
+
+        if ($viewer !== false) {
             $request->server->set('REMOTE_ADDR', $viewer);
+        } elseif ($this->production) {
+            throw new NotFoundHttpException;
         }
 
         return $next($request);
-    }
-
-    /** The header is "address:port"; an IPv6 address is not bracketed. */
-    private function viewerIp(string $value): ?string
-    {
-        $separator = strrpos($value, ':');
-        if ($separator === false) {
-            return null;
-        }
-
-        $ip = trim(substr($value, 0, $separator), '[]');
-
-        return filter_var($ip, FILTER_VALIDATE_IP) === false ? null : $ip;
     }
 }

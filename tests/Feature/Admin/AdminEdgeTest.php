@@ -43,15 +43,29 @@ class AdminEdgeTest extends TestCase
         }
     }
 
-    public function test_sign_in_through_the_cdn_records_the_viewer_address_and_ignores_forwarded_for(): void
+    public function test_production_requires_the_viewer_address_set_by_the_edge_function(): void
+    {
+        $this->app['env'] = 'production';
+        config(['admin.origin_secret' => self::SECRET]);
+        $secret = ['X-Origin-Verify' => self::SECRET];
+
+        $this->getJson('/api/admin/csrf-cookie', $secret)->assertNotFound();
+        $this->getJson('/api/admin/csrf-cookie', $secret + ['X-Admin-Viewer-IP' => 'not-an-address'])->assertNotFound();
+        $this->getJson('/api/admin/csrf-cookie', $secret + ['X-Admin-Viewer-IP' => '198.51.100.7, 203.0.113.1'])->assertNotFound();
+        $this->getJson('/api/admin/csrf-cookie', $secret + ['CloudFront-Viewer-Address' => '198.51.100.7:1'])->assertNotFound();
+        $this->getJson('/api/admin/csrf-cookie', ['X-Admin-Viewer-IP' => '198.51.100.7'])->assertNotFound();
+        $this->getJson('/api/admin/csrf-cookie', $secret + ['X-Admin-Viewer-IP' => '198.51.100.7'])->assertOk();
+    }
+
+    public function test_sign_in_through_the_cdn_records_the_viewer_address_and_ignores_client_supplied_address_headers(): void
     {
         config(['admin.origin_secret' => self::SECRET]);
         $this->withHeaders(['X-Forwarded-For' => '203.0.113.250']);
         $admin = $this->makeAdmin();
 
-        $this->throughEdge('198.51.100.7:44321');
+        $this->throughEdge('198.51.100.7');
         $this->admin('GET', '/csrf-cookie')->assertOk();
-        $this->throughEdge('198.51.100.7:44321');
+        $this->throughEdge('198.51.100.7');
         $this->admin('POST', '/login', ['email' => $admin->email, 'password' => 'wrong-password-value'])->assertUnprocessable();
 
         $this->assertSame('198.51.100.7', AuditLog::query()->latest('id')->firstOrFail()->ip);
@@ -72,10 +86,10 @@ class AdminEdgeTest extends TestCase
         };
 
         foreach (range(1, 5) as $ignored) {
-            $attempt('198.51.100.7:1000')->assertUnprocessable();
+            $attempt('198.51.100.7')->assertUnprocessable();
         }
-        $attempt('198.51.100.7:1000')->assertTooManyRequests();
-        $attempt('2001:db8::1:1000')->assertUnprocessable();
+        $attempt('198.51.100.7')->assertTooManyRequests();
+        $attempt('2001:db8::1')->assertUnprocessable();
     }
 
     public function test_first_administrator_can_be_bootstrapped_from_a_hash_exactly_once(): void
@@ -93,6 +107,6 @@ class AdminEdgeTest extends TestCase
 
     private function throughEdge(string $viewer): void
     {
-        $this->withHeaders(['X-Origin-Verify' => self::SECRET, 'CloudFront-Viewer-Address' => $viewer, 'X-Forwarded-For' => '203.0.113.250']);
+        $this->withHeaders(['X-Origin-Verify' => self::SECRET, 'X-Admin-Viewer-IP' => $viewer, 'CloudFront-Viewer-Address' => '203.0.113.251:1', 'X-Forwarded-For' => '203.0.113.250']);
     }
 }
